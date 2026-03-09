@@ -7,7 +7,7 @@ use "extmidp23_en.dta", clear
 
 
 ********************************************************************************
-* 1. VARIABLE CREATION, CLEANING & GLOBAL LABELING
+**# 1. VARIABLE CREATION, CLEANING & GLOBAL LABELING
 ********************************************************************************
 
 *Dropping missing data

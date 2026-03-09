@@ -1,0 +1,1258 @@
+{smcl}
+{com}{sf}{ul off}{txt}{.-}
+      name:  {res}<unnamed>
+       {txt}log:  {res}/Users/User/Desktop/Thesis/datasets/logfile_Ceren_AND_Dmitri_v2.smcl
+  {txt}log type:  {res}smcl
+ {txt}opened on:  {res} 9 Mar 2026, 18:15:37
+{txt}
+{com}. 
+. cd "/Users/User/Desktop/Thesis/datasets"
+{res}/Users/User/Desktop/Thesis/datasets
+{txt}
+{com}. use "extmidp23_en.dta", clear
+{txt}(extmip23 Version 1)
+
+{com}. 
+. 
+. ********************************************************************************
+. **# 1. VARIABLE CREATION, CLEANING & GLOBAL LABELING
+. ********************************************************************************
+. 
+. *Dropping missing data
+. drop if missing(id) | missing(um) | um==0 | missing(bges) | bges<=0 | missing(um20) | um20==0 | missing(bges20) | bges20<=0
+{txt}(1,088 observations deleted)
+
+{com}. 
+. * --- 2022 Dependent Vars ---
+. * Calculate 2022 total sales and labor productivity, and convert them to natural logs
+. gen sales22   = um * 1000000
+{txt}
+{com}. gen l_sales22 = ln(sales22)
+{txt}
+{com}. gen prod22    = sales22 / bges
+{txt}
+{com}. gen l_prod22  = ln(prod22)
+{txt}
+{com}. 
+. * --- Replacing top 1% (outliers) ---
+. * Remove extreme outliers (top 1%) to prevent them from skewing the regression results
+. sum l_prod22, detail
+
+                          {txt}l_prod22
+{hline 61}
+      Percentiles      Smallest
+ 1%    {res} 9.926895       8.421883
+{txt} 5%    {res} 10.63016       8.468403
+{txt}10%    {res} 10.95063       8.540183       {txt}Obs         {res}      3,783
+{txt}25%    {res} 11.39714       8.559426       {txt}Sum of wgt. {res}      3,783
+
+{txt}50%    {res} 11.84539                      {txt}Mean          {res} 11.91856
+                        {txt}Largest       Std. dev.     {res} .8691787
+{txt}75%    {res} 12.39048       15.06235
+{txt}90%    {res} 13.01869       15.23572       {txt}Variance      {res} .7554717
+{txt}95%    {res} 13.47911        15.2608       {txt}Skewness      {res} .3889013
+{txt}99%    {res} 14.59235       15.28549       {txt}Kurtosis      {res}  4.22175
+{txt}
+{com}. replace l_prod22 = . if l_prod22 > r(p99)
+{txt}(35 real changes made, 35 to missing)
+
+{com}. sum l_sales22, detail
+
+                          {txt}l_sales22
+{hline 61}
+      Percentiles      Smallest
+ 1%    {res} 11.12042       8.624745
+{txt} 5%    {res} 12.34262       9.593526
+{txt}10%    {res}  12.8972       9.687238       {txt}Obs         {res}      3,783
+{txt}25%    {res} 13.87862       9.884817       {txt}Sum of wgt. {res}      3,783
+
+{txt}50%    {res} 15.05376                      {txt}Mean          {res} 15.21671
+                        {txt}Largest       Std. dev.     {res} 1.902827
+{txt}75%    {res} 16.50873       20.95161
+{txt}90%    {res} 17.85674       21.09673       {txt}Variance      {res}  3.62075
+{txt}95%    {res} 18.52418       21.36765       {txt}Skewness      {res} .2071571
+{txt}99%    {res} 19.56414       21.57326       {txt}Kurtosis      {res} 2.763588
+{txt}
+{com}. replace l_sales22 = . if l_sales22 > r(p99)
+{txt}(37 real changes made, 37 to missing)
+
+{com}. 
+. * --- Controls & Lags ---
+. * Create 2020 baseline variables to control for past performance, and calculate productivity growth ( =(prod22 - prod20) / prod20) )
+. gen sales20   = um20 * 1000000
+{txt}
+{com}. gen l_sales20 = ln(sales20)
+{txt}
+{com}. gen prod20    = sales20 / bges20
+{txt}
+{com}. gen l_prod20  = ln(prod20)
+{txt}
+{com}. gen l_emp20   = ln(bges20)
+{txt}
+{com}. gen prod_growth = (prod22 - prod20) / prod20
+{txt}
+{com}. 
+. * Remove extreme outliers for growth as well
+. sum prod_growth, detail
+
+                         {txt}prod_growth
+{hline 61}
+      Percentiles      Smallest
+ 1%    {res}      -.6      -.9471017
+{txt} 5%    {res}-.2567568       -.930725
+{txt}10%    {res}-.1428572      -.9294443       {txt}Obs         {res}      3,783
+{txt}25%    {res}-.0072893      -.9236874       {txt}Sum of wgt. {res}      3,783
+
+{txt}50%    {res} .1208929                      {txt}Mean          {res} .3206735
+                        {txt}Largest       Std. dev.     {res} 2.942379
+{txt}75%    {res} .3165964       16.42857
+{txt}90%    {res} .6155411             23       {txt}Variance      {res} 8.657596
+{txt}95%    {res} .9273036             39       {txt}Skewness      {res} 48.67498
+{txt}99%    {res} 3.468654       166.5464       {txt}Kurtosis      {res} 2703.878
+{txt}
+{com}. replace prod_growth = . if prod_growth > r(p99)
+{txt}(37 real changes made, 37 to missing)
+
+{com}. 
+. * --- AI & Strategy Categories ---
+. * Clean the AI variable and categorize firms by their specific AI adoption strategy
+. replace ki = . if ki == 6
+{txt}(1 real change made, 1 to missing)
+
+{com}. gen ai_any = (ki == 1) if !missing(ki)
+{txt}(405 missing values generated)
+
+{com}. gen ai_status = .
+{txt}(3,783 missing values generated)
+
+{com}. replace ai_status = 0 if ai_any == 0
+{txt}(3,071 real changes made)
+
+{com}. replace ai_status = 1 if ai_any == 1 & kientw == 1
+{txt}(45 real changes made)
+
+{com}. replace ai_status = 2 if ai_any == 1 & kientw == 2
+{txt}(197 real changes made)
+
+{com}. replace ai_status = 3 if ai_any == 1 & kientw == 3
+{txt}(60 real changes made)
+
+{com}. 
+. *NEW variable: creation of Experience variable
+. * 1. Remove the impossible survey codes (0, 1, 207) and "future" adopters (2023, 2024)
+. replace kiseit = . if kiseit < 1990 | kiseit > 2022
+{txt}(44 real changes made, 44 to missing)
+
+{com}. * Calculate the duration
+. gen ai_duration = 2022 - kiseit if !missing(kiseit) 
+{txt}(3,532 missing values generated)
+
+{com}. replace ai_duration = 0 if ai_any == 0
+{txt}(3,071 real changes made)
+
+{com}. 
+. * --- UNIVERSAL LABELS: Define these ONCE here ---
+. label define status_lab 0 "Non-User" 1 "Make" 2 "Buy" 3 "Hybrid"
+{txt}
+{com}. label values ai_status status_lab
+{txt}
+{com}. 
+. label variable l_prod22    "Labour Productivity (2022)"
+{txt}
+{com}. label variable l_sales22   "Total Turnover (2022)"
+{txt}
+{com}. label variable prod_growth "Productivity Growth (2020-22)"
+{txt}
+{com}. label variable ai_any      "AI Adoption"
+{txt}
+{com}. label variable ai_duration "Years Since AI Introduction"
+{txt}
+{com}. label variable l_emp20     "Firm Size (Log Employees 2020)"
+{txt}
+{com}. label variable ost         "Region (1=East, 0=West)"
+{txt}
+{com}. label variable l_prod20    "Initial Productivity (2020)"
+{txt}
+{com}. label variable l_sales20   "Initial Turnover (2020)"
+{txt}
+{com}. label variable pd          "Product Innovation"
+{txt}
+{com}. label variable pz          "Process Innovation"
+{txt}
+{com}. 
+. 
+. 
+. ********************************************************************************
+. **# 2. DEFINE MASTER SAMPLE 
+. ********************************************************************************
+. 
+. * (To guarantee the exact same firms are used in every regression, we create ONE master sample) 
+. 
+. gen sample_final = 1 if !missing(l_prod22) & !missing(l_prod20) & !missing(prod_growth) ///
+>                         & !missing(l_sales22) & !missing(l_sales20) ///
+>                         & !missing(ai_status) & !missing(l_emp20) & !missing(ost) ///
+>                         & !missing(branche) & !missing(pd) & !missing(pz) & !missing(ai_duration)
+{txt}(561 missing values generated)
+
+{com}. 
+.                                                 
+.                                                 
+. ********************************************************************************
+. * 3. LABELED SUMMARY STATISTICS (Tables 1 & 2)
+. ********************************************************************************
+. 
+. * Note: We show raw data first, then the log-transformed data which is actually used in the regressions
+. 
+. * Step 1: label the Raw Variables 
+. label variable prod22  "Labour Productivity (Raw, 2022)"
+{txt}
+{com}. label variable sales22 "Total Turnover (Raw, 2022)"
+{txt}
+{com}. label variable bges20    "Firm Size (Employees, 2020)"
+{txt}
+{com}. label variable prod20  "Initial Productivity (Raw, 2020)"
+{txt}
+{com}. label variable sales20 "Initial Turnover (Raw, 2020)"
+{txt}
+{com}. 
+. * Step 2: define lists of variables for the tables ---
+. local raw_vars prod22 sales22 prod_growth ai_any bges ost prod20 sales20 pd pz ai_duration
+{txt}
+{com}. local log_vars l_prod22 l_sales22 prod_growth ai_any l_emp20 ost l_prod20 l_sales20 pd pz ai_duration
+{txt}
+{com}. 
+. * Table 1.1: summary Statistics (RAW DATA)
+. eststo clear
+{txt}
+{com}. eststo non_raw: quietly estpost sum `raw_vars' if ai_status==0 & sample_final==1
+{txt}
+{com}. eststo use_raw: quietly estpost sum `raw_vars' if ai_status>0 & sample_final==1
+{txt}
+{com}. 
+. esttab non_raw use_raw using "table_1.1_raw_desc.rtf", replace cells("mean(fmt(2)) sd(fmt(2))") ///
+>     label mtitles("Non-User" "AI User") title("Table 1.1: Summary Statistics (Raw Data)") ///
+>         
+{res}{txt}(output written to {browse  `"table_1.1_raw_desc.rtf"'})
+
+{com}. esttab non_raw use_raw, cells("mean(fmt(2)) sd(fmt(2))") label mtitles("Non-User" "AI User") title("Table 1.1: Summary Statistics (Raw Data)")
+{res}
+{txt}Table 1.1: Summary Statistics (Raw Data)
+{txt}{hline 72}
+{txt}                              (1)                       (2)             
+{txt}                         Non-User                   AI User             
+{txt}                             mean           sd         mean           sd
+{txt}{hline 72}
+{txt}Labour Product~2022){res}    205048.80    223452.35    194663.70    181179.45{txt}
+{txt}Total Turnover~2022){res}  17059827.01  38692797.33  34536765.27  54026154.02{txt}
+{txt}Productivity Gro~22){res}         0.19         0.40         0.19         0.33{txt}
+{txt}AI Adoption         {res}         0.00         0.00         1.00         0.00{txt}
+{txt}Full-time employee~){res}        74.52       136.46       152.75       206.14{txt}
+{txt}Region (1=East, 0=~){res}         0.35         0.48         0.28         0.45{txt}
+{txt}Initial Produc~2020){res}    180142.06    192577.13    165518.57    138334.83{txt}
+{txt}Initial Turnov~2020){res}  14746218.56  33855699.53  28556590.19  44381795.25{txt}
+{txt}Product Innovation  {res}         0.26         0.44         0.60         0.49{txt}
+{txt}Process Innovation  {res}         0.50         0.50         0.81         0.39{txt}
+{txt}Years Since AI Int~n{res}         0.00         0.00         3.69         5.13{txt}
+{txt}{hline 72}
+{txt}Observations        {res}         2998                       224             {txt}
+{txt}{hline 72}
+
+{com}. 
+. *OUR COMMENT: 1) Suprisngly to us, AI firms are BIGGER, but actually LESS productive per worker. 2) Productivity Growth (2020-22) are practically identical --> AI did not accelerate short term growth 
+. 
+. * Table 1.2: summary Statistics (LOG TRANSFORMED DATA)
+. eststo non_log: quietly estpost sum `log_vars' if ai_status==0 & sample_final==1
+{txt}
+{com}. eststo use_log: quietly estpost sum `log_vars' if ai_status>0 & sample_final==1
+{txt}
+{com}. esttab non_log use_log using "table_1.2_log_desc.rtf", replace cells("mean(fmt(2)) sd(fmt(2))") ///
+>     label mtitles("Non-User" "AI User") title("Table 1.2: Summary Statistics (Regression Variables)") ///
+>     addnote("Variable Definitions:" ///
+>             "Labour/Initial Productivity: Log of sales per worker." ///
+>             "Total/Initial Turnover: Log of total annual turnover." ///
+>             "Firm Size: Logarithm of full-time employees." ///
+>             "Productivity Growth: Percentage growth rate (2020-2022)." ///
+>             "Innovation: Dummies for new products (pd) or processes (pz) introduced 2020-2022.")
+{res}{txt}(output written to {browse  `"table_1.2_log_desc.rtf"'})
+
+{com}.                         
+. esttab non_log use_log, cells("mean(fmt(2)) sd(fmt(2))") label mtitles("Non-User" "AI User") title("Table 1.2: Summary Statistics (Regression Variables)")
+{res}
+{txt}Table 1.2: Summary Statistics (Regression Variables)
+{txt}{hline 72}
+{txt}                              (1)                       (2)             
+{txt}                         Non-User                   AI User             
+{txt}                             mean           sd         mean           sd
+{txt}{hline 72}
+{txt}Labour Product~2022){res}        11.88         0.81        11.92         0.69{txt}
+{txt}Total Turnover~2022){res}        15.10         1.83        16.02         1.86{txt}
+{txt}Productivity Gro~22){res}         0.19         0.40         0.19         0.33{txt}
+{txt}AI Adoption         {res}         0.00         0.00         1.00         0.00{txt}
+{txt}Firm Size (Log~2020){res}         3.21         1.49         4.07         1.53{txt}
+{txt}Region (1=East, 0=~){res}         0.35         0.48         0.28         0.45{txt}
+{txt}Initial Produc~2020){res}        11.76         0.81        11.78         0.67{txt}
+{txt}Initial Turnov~2020){res}        14.97         1.79        15.85         1.86{txt}
+{txt}Product Innovation  {res}         0.26         0.44         0.60         0.49{txt}
+{txt}Process Innovation  {res}         0.50         0.50         0.81         0.39{txt}
+{txt}Years Since AI Int~n{res}         0.00         0.00         3.69         5.13{txt}
+{txt}{hline 72}
+{txt}Observations        {res}         2998                       224             {txt}
+{txt}{hline 72}
+
+{com}. 
+. * Table 2.1: strategies
+. 
+. * Here we show the raw, unlogged averages broken down by how the firm adopted AI.
+. eststo clear
+{txt}
+{com}. eststo make: quietly estpost sum `raw_vars' if ai_status==1 & sample_final==1
+{txt}
+{com}. eststo buy:  quietly estpost sum `raw_vars' if ai_status==2 & sample_final==1
+{txt}
+{com}. eststo hyb:  quietly estpost sum `raw_vars' if ai_status==3 & sample_final==1
+{txt}
+{com}. esttab make buy hyb using "table_2.1_strat_raw.rtf", replace cells("mean(fmt(2)) sd(fmt(2))") ///
+>     label mtitles("Make" "Buy" "Hybrid") title("Table 2.1: Statistics by Strategy (Raw Data)") ///
+>     addnote("Note: Displays unlogged values for productivity, turnover, and employees across the three AI strategies")
+{res}{txt}(output written to {browse  `"table_2.1_strat_raw.rtf"'})
+
+{com}. 
+. esttab make buy hyb, cells("mean(fmt(2)) sd(fmt(2))") label mtitles("Make" "Buy" "Hybrid") title("Table 2.1: Statistics by Strategy (Raw Data)")
+{res}
+{txt}Table 2.1: Statistics by Strategy (Raw Data)
+{txt}{hline 98}
+{txt}                              (1)                       (2)                       (3)             
+{txt}                             Make                       Buy                    Hybrid             
+{txt}                             mean           sd         mean           sd         mean           sd
+{txt}{hline 98}
+{txt}Labour Product~2022){res}    159050.28     90139.75    200949.29    183912.59    205659.49    223640.90{txt}
+{txt}Total Turnover~2022){res}  31630799.96  46201025.11  32977735.01  55945948.14  41347594.27  54815691.72{txt}
+{txt}Productivity Gro~22){res}         0.24         0.46         0.19         0.30         0.15         0.28{txt}
+{txt}AI Adoption         {res}         1.00         0.00         1.00         0.00         1.00         0.00{txt}
+{txt}Full-time employee~){res}       157.13       186.37       137.75       205.91       192.01       220.49{txt}
+{txt}Region (1=East, 0=~){res}         0.28         0.46         0.27         0.45         0.29         0.46{txt}
+{txt}Initial Produc~2020){res}    133995.00     73613.89    171141.02    148904.01    175084.06    145762.70{txt}
+{txt}Initial Turnov~2020){res}  26510911.32  38345374.79  26554047.15  44453076.21  35934295.84  48664566.01{txt}
+{txt}Product Innovation  {res}         0.79         0.41         0.47         0.50         0.81         0.39{txt}
+{txt}Process Innovation  {res}         0.92         0.27         0.78         0.42         0.79         0.41{txt}
+{txt}Years Since AI Int~n{res}         5.10         6.52         3.25         4.79         3.81         4.69{txt}
+{txt}{hline 98}
+{txt}Observations        {res}           39                       137                        48             {txt}
+{txt}{hline 98}
+
+{com}. 
+. *OUR COMMENT: A massive 65% of AI adopters rely purely on buying external AI solutions
+. 
+. *NEW comment about regarding tables 1&2 (added AI duration variable): the average AI adopting firm in our sample has only been using the technology for 3.69 years, confirming it is a relatively recent implementation for most. In table 2,firms who build their own AI ("Make") have been doing it the longest (average 5.1 years). Firms that "Buy" AI are more recent adopters (average 3.25 years).
+. 
+. 
+. * Table 2.2: strategies
+. eststo clear
+{txt}
+{com}. eststo make: quietly estpost sum `log_vars' if ai_status==1 & sample_final==1
+{txt}
+{com}. eststo buy:  quietly estpost sum `log_vars' if ai_status==2 & sample_final==1
+{txt}
+{com}. eststo hyb:  quietly estpost sum `log_vars' if ai_status==3 & sample_final==1
+{txt}
+{com}. 
+. esttab make buy hyb, cells("mean(fmt(2)) sd(fmt(2))") label mtitles("Make" "Buy" "Hybrid") title("Table 2.2: Statistics by Strategy (Log Data)")
+{res}
+{txt}Table 2.2: Statistics by Strategy (Log Data)
+{txt}{hline 98}
+{txt}                              (1)                       (2)                       (3)             
+{txt}                             Make                       Buy                    Hybrid             
+{txt}                             mean           sd         mean           sd         mean           sd
+{txt}{hline 98}
+{txt}Labour Product~2022){res}        11.82         0.57        11.93         0.73        11.97         0.67{txt}
+{txt}Total Turnover~2022){res}        16.16         1.67        15.80         1.95        16.55         1.63{txt}
+{txt}Productivity Gro~22){res}         0.24         0.46         0.19         0.30         0.15         0.28{txt}
+{txt}AI Adoption         {res}         1.00         0.00         1.00         0.00         1.00         0.00{txt}
+{txt}Firm Size (Log~2020){res}         4.33         1.36         3.85         1.60         4.49         1.39{txt}
+{txt}Region (1=East, 0=~){res}         0.28         0.46         0.27         0.45         0.29         0.46{txt}
+{txt}Initial Produc~2020){res}        11.65         0.58        11.78         0.71        11.86         0.63{txt}
+{txt}Initial Turnov~2020){res}        15.98         1.70        15.63         1.93        16.34         1.68{txt}
+{txt}Product Innovation  {res}         0.79         0.41         0.47         0.50         0.81         0.39{txt}
+{txt}Process Innovation  {res}         0.92         0.27         0.78         0.42         0.79         0.41{txt}
+{txt}Years Since AI Int~n{res}         5.10         6.52         3.25         4.79         3.81         4.69{txt}
+{txt}{hline 98}
+{txt}Observations        {res}           39                       137                        48             {txt}
+{txt}{hline 98}
+
+{com}. 
+. esttab make buy hyb using "table_2.2_strat.rtf", replace cells("mean(fmt(2)) sd(fmt(2))") ///
+>     label mtitles("Make" "Buy" "Hybrid") title("Table 2.2: Statistics by Strategy (Log Data)")
+{res}{txt}(output written to {browse  `"table_2.2_strat.rtf"'})
+
+{com}. 
+.         
+.         
+. ********************************************************************************
+. * 4. UNIVERSAL REGRESSION TABLES (Tables 3-8)
+. ********************************************************************************
+. 
+. * Use "label" and "nobaselevels" to force clean output for categorical variables
+. local common_options "label star(* 0.10 ** 0.05 *** 0.01) stats(r2_a N, labels("Adj. R-squared" "Observations")) indicate("Industry FE = *.branche") nobaselevels"
+{txt}
+{com}. 
+. * --- T3 & T4 --- (LABOR PRODUCTIVITY = Does AI make workers more efficient?)
+. 
+. * Table 3: Testing the basic Yes/No impact of AI on Productivity
+. 
+. 
+. eststo clear
+{txt}
+{com}. eststo m5: regress l_prod22 ai_any l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(26, 3195)       =  {res}   525.52
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.8561
+                                                {txt}Root MSE          =    {res} .30628
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                               l_prod22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0184134{col 53}{space 2} .0178552{col 64}{space 1}    1.03{col 73}{space 3}0.302{col 81}{space 4}-.0165954{col 94}{space 3} .0534223
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0169839{col 53}{space 2} .0045355{col 64}{space 1}    3.74{col 73}{space 3}0.000{col 81}{space 4} .0080911{col 94}{space 3} .0258767
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0134009{col 53}{space 2} .0117679{col 64}{space 1}    1.14{col 73}{space 3}0.255{col 81}{space 4}-.0096726{col 94}{space 3} .0364744
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1171635{col 53}{space 2} .0421774{col 64}{space 1}   -2.78{col 73}{space 3}0.006{col 81}{space 4} -.199861{col 94}{space 3}-.0344661
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0279681{col 53}{space 2} .0437868{col 64}{space 1}   -0.64{col 73}{space 3}0.523{col 81}{space 4}-.1138211{col 94}{space 3} .0578849
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2}  .035797{col 53}{space 2} .0387698{col 64}{space 1}    0.92{col 73}{space 3}0.356{col 81}{space 4}-.0402191{col 94}{space 3} .1118132
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0796218{col 53}{space 2} .0539469{col 64}{space 1}   -1.48{col 73}{space 3}0.140{col 81}{space 4}-.1853959{col 94}{space 3} .0261523
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0613573{col 53}{space 2}  .039857{col 64}{space 1}   -1.54{col 73}{space 3}0.124{col 81}{space 4}-.1395052{col 94}{space 3} .0167907
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2} -.037597{col 53}{space 2} .0421921{col 64}{space 1}   -0.89{col 73}{space 3}0.373{col 81}{space 4}-.1203232{col 94}{space 3} .0451293
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0625059{col 53}{space 2} .0371176{col 64}{space 1}    1.68{col 73}{space 3}0.092{col 81}{space 4}-.0102708{col 94}{space 3} .1352827
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0377151{col 53}{space 2} .0390172{col 64}{space 1}   -0.97{col 73}{space 3}0.334{col 81}{space 4}-.1142164{col 94}{space 3} .0387861
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0388502{col 53}{space 2} .0429419{col 64}{space 1}   -0.90{col 73}{space 3}0.366{col 81}{space 4}-.1230468{col 94}{space 3} .0453464
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0805652{col 53}{space 2} .0668044{col 64}{space 1}   -1.21{col 73}{space 3}0.228{col 81}{space 4}-.2115492{col 94}{space 3} .0504187
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2} -.054545{col 53}{space 2} .0361975{col 64}{space 1}   -1.51{col 73}{space 3}0.132{col 81}{space 4}-.1255177{col 94}{space 3} .0164278
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2} -.112779{col 53}{space 2} .0347692{col 64}{space 1}   -3.24{col 73}{space 3}0.001{col 81}{space 4}-.1809513{col 94}{space 3}-.0446068
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2}  .036981{col 53}{space 2} .0417838{col 64}{space 1}    0.89{col 73}{space 3}0.376{col 81}{space 4}-.0449448{col 94}{space 3} .1189068
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2}-.0099411{col 53}{space 2} .0380021{col 64}{space 1}   -0.26{col 73}{space 3}0.794{col 81}{space 4}-.0844521{col 94}{space 3}   .06457
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2} -.008953{col 53}{space 2} .0406565{col 64}{space 1}   -0.22{col 73}{space 3}0.826{col 81}{space 4}-.0886684{col 94}{space 3} .0707623
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0936166{col 53}{space 2} .0417029{col 64}{space 1}   -2.24{col 73}{space 3}0.025{col 81}{space 4}-.1753838{col 94}{space 3}-.0118495
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1267071{col 53}{space 2} .0410863{col 64}{space 1}   -3.08{col 73}{space 3}0.002{col 81}{space 4}-.2072653{col 94}{space 3}-.0461489
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.1333862{col 53}{space 2} .0372118{col 64}{space 1}   -3.58{col 73}{space 3}0.000{col 81}{space 4}-.2063475{col 94}{space 3}-.0604248
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2} -.122922{col 53}{space 2} .0401596{col 64}{space 1}   -3.06{col 73}{space 3}0.002{col 81}{space 4}-.2016632{col 94}{space 3}-.0441808
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1047997{col 53}{space 2} .0407606{col 64}{space 1}   -2.57{col 73}{space 3}0.010{col 81}{space 4}-.1847193{col 94}{space 3}-.0248802
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2} .9157222{col 53}{space 2} .0103634{col 64}{space 1}   88.36{col 73}{space 3}0.000{col 81}{space 4} .8954027{col 94}{space 3} .9360418
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0105633{col 53}{space 2} .0134829{col 64}{space 1}    0.78{col 73}{space 3}0.433{col 81}{space 4}-.0158727{col 94}{space 3} .0369993
+{txt}{space 37}pz {c |}{col 41}{res}{space 2}  .008019{col 53}{space 2} .0114817{col 64}{space 1}    0.70{col 73}{space 3}0.485{col 81}{space 4}-.0144932{col 94}{space 3} .0305313
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.097464{col 53}{space 2} .1325132{col 64}{space 1}    8.28{col 73}{space 3}0.000{col 81}{space 4} .8376442{col 94}{space 3} 1.357283
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab m5 using "table_3_prod.rtf", replace `common_options' title("Table 3: Productivity")
+{res}{txt}(output written to {browse  `"table_3_prod.rtf"'})
+
+{com}. 
+. *NEW table 3: with AI duration
+. eststo m5_dur: regress l_prod22 ai_any ai_duration l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(27, 3194)       =  {res}   505.75
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.8561
+                                                {txt}Root MSE          =    {res} .30631
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                               l_prod22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0270429{col 53}{space 2} .0229685{col 64}{space 1}    1.18{col 73}{space 3}0.239{col 81}{space 4}-.0179915{col 94}{space 3} .0720773
+{txt}{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0023162{col 53}{space 2} .0043811{col 64}{space 1}   -0.53{col 73}{space 3}0.597{col 81}{space 4}-.0109062{col 94}{space 3} .0062738
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0169618{col 53}{space 2} .0045362{col 64}{space 1}    3.74{col 73}{space 3}0.000{col 81}{space 4} .0080675{col 94}{space 3}  .025856
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0132891{col 53}{space 2} .0117718{col 64}{space 1}    1.13{col 73}{space 3}0.259{col 81}{space 4}-.0097919{col 94}{space 3} .0363701
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1173004{col 53}{space 2} .0421807{col 64}{space 1}   -2.78{col 73}{space 3}0.005{col 81}{space 4}-.2000045{col 94}{space 3}-.0345964
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0278769{col 53}{space 2} .0438062{col 64}{space 1}   -0.64{col 73}{space 3}0.525{col 81}{space 4}-.1137681{col 94}{space 3} .0580143
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0364426{col 53}{space 2} .0388373{col 64}{space 1}    0.94{col 73}{space 3}0.348{col 81}{space 4}-.0397059{col 94}{space 3} .1125911
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0791405{col 53}{space 2} .0539599{col 64}{space 1}   -1.47{col 73}{space 3}0.143{col 81}{space 4}-.1849401{col 94}{space 3} .0266591
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0614568{col 53}{space 2} .0398634{col 64}{space 1}   -1.54{col 73}{space 3}0.123{col 81}{space 4}-.1396173{col 94}{space 3} .0167036
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0377219{col 53}{space 2} .0421976{col 64}{space 1}   -0.89{col 73}{space 3}0.371{col 81}{space 4}-.1204589{col 94}{space 3} .0450152
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0624868{col 53}{space 2}  .037126{col 64}{space 1}    1.68{col 73}{space 3}0.092{col 81}{space 4}-.0103065{col 94}{space 3} .1352801
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2} -.037548{col 53}{space 2} .0389792{col 64}{space 1}   -0.96{col 73}{space 3}0.335{col 81}{space 4}-.1139747{col 94}{space 3} .0388788
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0391478{col 53}{space 2} .0429637{col 64}{space 1}   -0.91{col 73}{space 3}0.362{col 81}{space 4}-.1233869{col 94}{space 3} .0450914
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0810378{col 53}{space 2} .0668131{col 64}{space 1}   -1.21{col 73}{space 3}0.225{col 81}{space 4}-.2120388{col 94}{space 3} .0499632
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0547359{col 53}{space 2} .0362053{col 64}{space 1}   -1.51{col 73}{space 3}0.131{col 81}{space 4}-.1257238{col 94}{space 3}  .016252
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2} -.112769{col 53}{space 2} .0347763{col 64}{space 1}   -3.24{col 73}{space 3}0.001{col 81}{space 4}-.1809552{col 94}{space 3}-.0445828
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0368619{col 53}{space 2} .0418003{col 64}{space 1}    0.88{col 73}{space 3}0.378{col 81}{space 4}-.0450962{col 94}{space 3} .1188199
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2}-.0099684{col 53}{space 2} .0380057{col 64}{space 1}   -0.26{col 73}{space 3}0.793{col 81}{space 4}-.0844864{col 94}{space 3} .0645496
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0095487{col 53}{space 2} .0406862{col 64}{space 1}   -0.23{col 73}{space 3}0.814{col 81}{space 4}-.0893224{col 94}{space 3}  .070225
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0938779{col 53}{space 2} .0417034{col 64}{space 1}   -2.25{col 73}{space 3}0.024{col 81}{space 4}-.1756461{col 94}{space 3}-.0121097
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1271777{col 53}{space 2} .0410967{col 64}{space 1}   -3.09{col 73}{space 3}0.002{col 81}{space 4}-.2077564{col 94}{space 3}-.0465991
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.1331421{col 53}{space 2}  .037223{col 64}{space 1}   -3.58{col 73}{space 3}0.000{col 81}{space 4}-.2061255{col 94}{space 3}-.0601587
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1230938{col 53}{space 2} .0401656{col 64}{space 1}   -3.06{col 73}{space 3}0.002{col 81}{space 4}-.2018468{col 94}{space 3}-.0443408
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1046972{col 53}{space 2} .0407659{col 64}{space 1}   -2.57{col 73}{space 3}0.010{col 81}{space 4}-.1846273{col 94}{space 3}-.0247672
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2} .9156972{col 53}{space 2} .0103641{col 64}{space 1}   88.35{col 73}{space 3}0.000{col 81}{space 4} .8953762{col 94}{space 3} .9360182
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0105154{col 53}{space 2} .0134873{col 64}{space 1}    0.78{col 73}{space 3}0.436{col 81}{space 4}-.0159293{col 94}{space 3} .0369601
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0080957{col 53}{space 2} .0114809{col 64}{space 1}    0.71{col 73}{space 3}0.481{col 81}{space 4}-.0144149{col 94}{space 3} .0306064
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.097891{col 53}{space 2} .1325278{col 64}{space 1}    8.28{col 73}{space 3}0.000{col 81}{space 4} .8380429{col 94}{space 3} 1.357739
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab m5_dur using "table_3_(AI duration)_prod.rtf", replace `common_options' title("Table 3: Productivity with Duration")
+{res}{txt}(output written to {browse  `"table_3_(AI duration)_prod.rtf"'})
+
+{com}. 
+. *OUR NOTE: the coefficient for ai_any is positive (0.018) but statistically insignificant. Should we be concerned about it? Or we can put it in the way that maybe it is due to productivity paradox?
+. 
+. * Table 4: Testing which specific AI strategy (Make/Buy/Hybrid) works best for productivity
+. eststo clear
+{txt}
+{com}. eststo s5: regress l_prod22 ib2.ai_status l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(28, 3193)       =  {res}   488.41
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.8561
+                                                {txt}Root MSE          =    {res} .30634
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                               l_prod22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0267356{col 53}{space 2} .0205531{col 64}{space 1}   -1.30{col 73}{space 3}0.193{col 81}{space 4}-.0670344{col 94}{space 3} .0135631
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2} .0039108{col 53}{space 2} .0518775{col 64}{space 1}    0.08{col 73}{space 3}0.940{col 81}{space 4}-.0978058{col 94}{space 3} .1056275
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}-.0434153{col 53}{space 2} .0392726{col 64}{space 1}   -1.11{col 73}{space 3}0.269{col 81}{space 4}-.1204173{col 94}{space 3} .0335867
+{txt}{space 39} {c |}
+{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0170681{col 53}{space 2} .0045474{col 64}{space 1}    3.75{col 73}{space 3}0.000{col 81}{space 4}  .008152{col 94}{space 3} .0259843
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0135029{col 53}{space 2} .0117677{col 64}{space 1}    1.15{col 73}{space 3}0.251{col 81}{space 4}  -.00957{col 94}{space 3} .0365759
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1171549{col 53}{space 2} .0421876{col 64}{space 1}   -2.78{col 73}{space 3}0.006{col 81}{space 4}-.1998725{col 94}{space 3}-.0344373
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0275841{col 53}{space 2} .0438182{col 64}{space 1}   -0.63{col 73}{space 3}0.529{col 81}{space 4}-.1134988{col 94}{space 3} .0583306
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2}   .03571{col 53}{space 2} .0387722{col 64}{space 1}    0.92{col 73}{space 3}0.357{col 81}{space 4} -.040311{col 94}{space 3}  .111731
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0798565{col 53}{space 2} .0539723{col 64}{space 1}   -1.48{col 73}{space 3}0.139{col 81}{space 4}-.1856804{col 94}{space 3} .0259673
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0601242{col 53}{space 2} .0398671{col 64}{space 1}   -1.51{col 73}{space 3}0.132{col 81}{space 4} -.138292{col 94}{space 3} .0180436
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0377922{col 53}{space 2} .0422102{col 64}{space 1}   -0.90{col 73}{space 3}0.371{col 81}{space 4}-.1205541{col 94}{space 3} .0449697
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0625701{col 53}{space 2} .0371275{col 64}{space 1}    1.69{col 73}{space 3}0.092{col 81}{space 4}-.0102261{col 94}{space 3} .1353664
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0369483{col 53}{space 2} .0390335{col 64}{space 1}   -0.95{col 73}{space 3}0.344{col 81}{space 4}-.1134816{col 94}{space 3}  .039585
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0377926{col 53}{space 2} .0430006{col 64}{space 1}   -0.88{col 73}{space 3}0.380{col 81}{space 4}-.1221042{col 94}{space 3}  .046519
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0799038{col 53}{space 2} .0668079{col 64}{space 1}   -1.20{col 73}{space 3}0.232{col 81}{space 4}-.2108946{col 94}{space 3}  .051087
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0544883{col 53}{space 2} .0362069{col 64}{space 1}   -1.50{col 73}{space 3}0.132{col 81}{space 4}-.1254794{col 94}{space 3} .0165028
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1128665{col 53}{space 2} .0347815{col 64}{space 1}   -3.25{col 73}{space 3}0.001{col 81}{space 4} -.181063{col 94}{space 3}-.0446701
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0368799{col 53}{space 2} .0418025{col 64}{space 1}    0.88{col 73}{space 3}0.378{col 81}{space 4}-.0450826{col 94}{space 3} .1188424
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2}-.0099614{col 53}{space 2} .0380218{col 64}{space 1}   -0.26{col 73}{space 3}0.793{col 81}{space 4}-.0845111{col 94}{space 3} .0645883
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0089693{col 53}{space 2}  .040673{col 64}{space 1}   -0.22{col 73}{space 3}0.825{col 81}{space 4}-.0887171{col 94}{space 3} .0707785
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0925512{col 53}{space 2} .0419375{col 64}{space 1}   -2.21{col 73}{space 3}0.027{col 81}{space 4}-.1747783{col 94}{space 3}-.0103241
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1270493{col 53}{space 2} .0410814{col 64}{space 1}   -3.09{col 73}{space 3}0.002{col 81}{space 4}-.2075979{col 94}{space 3}-.0465006
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.1327194{col 53}{space 2} .0372415{col 64}{space 1}   -3.56{col 73}{space 3}0.000{col 81}{space 4}-.2057391{col 94}{space 3}-.0596997
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1235316{col 53}{space 2} .0401953{col 64}{space 1}   -3.07{col 73}{space 3}0.002{col 81}{space 4}-.2023428{col 94}{space 3}-.0447204
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1049901{col 53}{space 2} .0407848{col 64}{space 1}   -2.57{col 73}{space 3}0.010{col 81}{space 4}-.1849572{col 94}{space 3}-.0250231
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2} .9157656{col 53}{space 2} .0103654{col 64}{space 1}   88.35{col 73}{space 3}0.000{col 81}{space 4} .8954421{col 94}{space 3}  .936089
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0111984{col 53}{space 2} .0135331{col 64}{space 1}    0.83{col 73}{space 3}0.408{col 81}{space 4} -.015336{col 94}{space 3} .0377328
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0076361{col 53}{space 2}   .01148{col 64}{space 1}    0.67{col 73}{space 3}0.506{col 81}{space 4}-.0148728{col 94}{space 3} .0301451
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.123252{col 53}{space 2} .1348947{col 64}{space 1}    8.33{col 73}{space 3}0.000{col 81}{space 4} .8587633{col 94}{space 3} 1.387741
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab s5 using "table_4_prod_strat.rtf", replace `common_options' title("Table 4: Strategies")
+{res}{txt}(output written to {browse  `"table_4_prod_strat.rtf"'})
+
+{com}. *OUR NOTE: there is no significant difference between "Make," "Buy," or "Hybrid" strategies
+. 
+. *NEW table 4: with AI duration
+. eststo s5_dur: regress l_prod22 ib2.ai_status ai_duration l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(29, 3192)       =  {res}   471.82
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.8561
+                                                {txt}Root MSE          =    {res} .30637
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                               l_prod22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0344539{col 53}{space 2} .0253992{col 64}{space 1}   -1.36{col 73}{space 3}0.175{col 81}{space 4}-.0842543{col 94}{space 3} .0153465
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2} .0084965{col 53}{space 2} .0495509{col 64}{space 1}    0.17{col 73}{space 3}0.864{col 81}{space 4}-.0886582{col 94}{space 3} .1056513
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}-.0419231{col 53}{space 2} .0395746{col 64}{space 1}   -1.06{col 73}{space 3}0.290{col 81}{space 4}-.1195172{col 94}{space 3} .0356711
+{txt}{space 39} {c |}
+{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0023516{col 53}{space 2} .0043588{col 64}{space 1}   -0.54{col 73}{space 3}0.590{col 81}{space 4} -.010898{col 94}{space 3} .0061949
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2}  .017034{col 53}{space 2} .0045486{col 64}{space 1}    3.74{col 73}{space 3}0.000{col 81}{space 4} .0081156{col 94}{space 3} .0259524
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0133848{col 53}{space 2} .0117714{col 64}{space 1}    1.14{col 73}{space 3}0.256{col 81}{space 4}-.0096955{col 94}{space 3} .0364651
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1172798{col 53}{space 2} .0421913{col 64}{space 1}   -2.78{col 73}{space 3}0.005{col 81}{space 4}-.2000046{col 94}{space 3} -.034555
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}  -.02749{col 53}{space 2} .0438385{col 64}{space 1}   -0.63{col 73}{space 3}0.531{col 81}{space 4}-.1134444{col 94}{space 3} .0584645
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0363894{col 53}{space 2} .0388384{col 64}{space 1}    0.94{col 73}{space 3}0.349{col 81}{space 4}-.0397614{col 94}{space 3} .1125401
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0793281{col 53}{space 2} .0539873{col 64}{space 1}   -1.47{col 73}{space 3}0.142{col 81}{space 4}-.1851814{col 94}{space 3} .0265252
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0602169{col 53}{space 2} .0398742{col 64}{space 1}   -1.51{col 73}{space 3}0.131{col 81}{space 4}-.1383985{col 94}{space 3} .0179648
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0378801{col 53}{space 2} .0422157{col 64}{space 1}   -0.90{col 73}{space 3}0.370{col 81}{space 4}-.1206528{col 94}{space 3} .0448926
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0625515{col 53}{space 2} .0371361{col 64}{space 1}    1.68{col 73}{space 3}0.092{col 81}{space 4}-.0102615{col 94}{space 3} .1353645
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0367954{col 53}{space 2} .0389962{col 64}{space 1}   -0.94{col 73}{space 3}0.345{col 81}{space 4}-.1132555{col 94}{space 3} .0396647
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0381561{col 53}{space 2} .0430259{col 64}{space 1}   -0.89{col 73}{space 3}0.375{col 81}{space 4}-.1225173{col 94}{space 3} .0462051
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0803384{col 53}{space 2} .0668186{col 64}{space 1}   -1.20{col 73}{space 3}0.229{col 81}{space 4}-.2113501{col 94}{space 3} .0506734
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0546786{col 53}{space 2} .0362145{col 64}{space 1}   -1.51{col 73}{space 3}0.131{col 81}{space 4}-.1256846{col 94}{space 3} .0163274
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1128391{col 53}{space 2} .0347882{col 64}{space 1}   -3.24{col 73}{space 3}0.001{col 81}{space 4}-.1810487{col 94}{space 3}-.0446296
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2}  .036776{col 53}{space 2}  .041818{col 64}{space 1}    0.88{col 73}{space 3}0.379{col 81}{space 4}-.0452168{col 94}{space 3} .1187689
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} -.010005{col 53}{space 2}  .038025{col 64}{space 1}   -0.26{col 73}{space 3}0.792{col 81}{space 4}-.0845609{col 94}{space 3} .0645509
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0095673{col 53}{space 2} .0407054{col 64}{space 1}   -0.24{col 73}{space 3}0.814{col 81}{space 4}-.0893787{col 94}{space 3} .0702441
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0931877{col 53}{space 2} .0418819{col 64}{space 1}   -2.23{col 73}{space 3}0.026{col 81}{space 4}-.1753059{col 94}{space 3}-.0110695
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1274811{col 53}{space 2}  .041093{col 64}{space 1}   -3.10{col 73}{space 3}0.002{col 81}{space 4}-.2080524{col 94}{space 3}-.0469098
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2} -.132545{col 53}{space 2} .0372535{col 64}{space 1}   -3.56{col 73}{space 3}0.000{col 81}{space 4}-.2055882{col 94}{space 3}-.0595018
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1236291{col 53}{space 2} .0402028{col 64}{space 1}   -3.08{col 73}{space 3}0.002{col 81}{space 4}-.2024551{col 94}{space 3} -.044803
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1048337{col 53}{space 2} .0407907{col 64}{space 1}   -2.57{col 73}{space 3}0.010{col 81}{space 4}-.1848123{col 94}{space 3}-.0248551
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2} .9157502{col 53}{space 2} .0103663{col 64}{space 1}   88.34{col 73}{space 3}0.000{col 81}{space 4}  .895425{col 94}{space 3} .9360754
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0110886{col 53}{space 2} .0135368{col 64}{space 1}    0.82{col 73}{space 3}0.413{col 81}{space 4}-.0154532{col 94}{space 3} .0376304
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0077179{col 53}{space 2} .0114793{col 64}{space 1}    0.67{col 73}{space 3}0.501{col 81}{space 4}-.0147896{col 94}{space 3} .0302255
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.131344{col 53}{space 2} .1358494{col 64}{space 1}    8.33{col 73}{space 3}0.000{col 81}{space 4} .8649833{col 94}{space 3} 1.397705
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab s5_dur using "table_4_(AI duration)_prod_strat.rtf", replace `common_options' title("Table 4: Strategies with Duration")
+{res}{txt}(output written to {browse  `"table_4_(AI duration)_prod_strat.rtf"'})
+
+{com}. 
+. * --- T5 & T6  --- (TOTAL TURNOVER / SALES = Does AI help firms make more money?)
+. 
+. * Table 5: Testing the basic Yes/No impact of AI on Total Sales
+. eststo clear
+{txt}
+{com}. eststo t5: regress l_sales22 ai_any l_emp20 ost i.branche l_sales20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(26, 3195)       =  {res}  2880.23
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.9648
+                                                {txt}Root MSE          =    {res} .34727
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                              l_sales22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0348039{col 53}{space 2} .0184552{col 64}{space 1}    1.89{col 73}{space 3}0.059{col 81}{space 4}-.0013814{col 94}{space 3} .0709891
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0580127{col 53}{space 2}  .013143{col 64}{space 1}    4.41{col 73}{space 3}0.000{col 81}{space 4} .0322431{col 94}{space 3} .0837823
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0115665{col 53}{space 2} .0136414{col 64}{space 1}    0.85{col 73}{space 3}0.397{col 81}{space 4}-.0151803{col 94}{space 3} .0383133
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.0483874{col 53}{space 2} .0436728{col 64}{space 1}   -1.11{col 73}{space 3}0.268{col 81}{space 4}-.1340169{col 94}{space 3} .0372421
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0309643{col 53}{space 2} .0489877{col 64}{space 1}   -0.63{col 73}{space 3}0.527{col 81}{space 4}-.1270148{col 94}{space 3} .0650863
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0876376{col 53}{space 2} .0454172{col 64}{space 1}    1.93{col 73}{space 3}0.054{col 81}{space 4}-.0014123{col 94}{space 3} .1766874
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0486435{col 53}{space 2} .0582659{col 64}{space 1}   -0.83{col 73}{space 3}0.404{col 81}{space 4}-.1628858{col 94}{space 3} .0655988
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}  .001555{col 53}{space 2} .0469575{col 64}{space 1}    0.03{col 73}{space 3}0.974{col 81}{space 4}-.0905148{col 94}{space 3} .0936248
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0434186{col 53}{space 2} .0605656{col 64}{space 1}   -0.72{col 73}{space 3}0.473{col 81}{space 4}  -.16217{col 94}{space 3} .0753327
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .1154319{col 53}{space 2} .0454822{col 64}{space 1}    2.54{col 73}{space 3}0.011{col 81}{space 4} .0262546{col 94}{space 3} .2046091
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2} .0437466{col 53}{space 2} .0476173{col 64}{space 1}    0.92{col 73}{space 3}0.358{col 81}{space 4}-.0496171{col 94}{space 3} .1371103
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0191495{col 53}{space 2} .0504096{col 64}{space 1}   -0.38{col 73}{space 3}0.704{col 81}{space 4}-.1179879{col 94}{space 3} .0796889
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0669664{col 53}{space 2} .0733135{col 64}{space 1}   -0.91{col 73}{space 3}0.361{col 81}{space 4}-.2107126{col 94}{space 3} .0767798
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0493041{col 53}{space 2} .0450951{col 64}{space 1}   -1.09{col 73}{space 3}0.274{col 81}{space 4}-.1377223{col 94}{space 3} .0391141
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.0652498{col 53}{space 2} .0425698{col 64}{space 1}   -1.53{col 73}{space 3}0.125{col 81}{space 4}-.1487166{col 94}{space 3}  .018217
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0435296{col 53}{space 2}  .053387{col 64}{space 1}    0.82{col 73}{space 3}0.415{col 81}{space 4}-.0611466{col 94}{space 3} .1482059
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0624075{col 53}{space 2} .0486951{col 64}{space 1}    1.28{col 73}{space 3}0.200{col 81}{space 4}-.0330693{col 94}{space 3} .1578842
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0024181{col 53}{space 2} .0496741{col 64}{space 1}   -0.05{col 73}{space 3}0.961{col 81}{space 4}-.0998144{col 94}{space 3} .0949781
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0587044{col 53}{space 2} .0522174{col 64}{space 1}   -1.12{col 73}{space 3}0.261{col 81}{space 4}-.1610874{col 94}{space 3} .0436786
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.0676337{col 53}{space 2} .0487235{col 64}{space 1}   -1.39{col 73}{space 3}0.165{col 81}{space 4}-.1631663{col 94}{space 3} .0278988
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.0953426{col 53}{space 2} .0469663{col 64}{space 1}   -2.03{col 73}{space 3}0.042{col 81}{space 4}-.1874298{col 94}{space 3}-.0032554
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.0594442{col 53}{space 2} .0480543{col 64}{space 1}   -1.24{col 73}{space 3}0.216{col 81}{space 4}-.1536646{col 94}{space 3} .0347763
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2} .0131061{col 53}{space 2} .0557207{col 64}{space 1}    0.24{col 73}{space 3}0.814{col 81}{space 4}-.0961458{col 94}{space 3}  .122358
+{txt}{space 39} {c |}
+{space 30}l_sales20 {c |}{col 41}{res}{space 2} .9505149{col 53}{space 2} .0115198{col 64}{space 1}   82.51{col 73}{space 3}0.000{col 81}{space 4}  .927928{col 94}{space 3} .9731018
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0378218{col 53}{space 2} .0146658{col 64}{space 1}    2.58{col 73}{space 3}0.010{col 81}{space 4} .0090665{col 94}{space 3} .0665771
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0375194{col 53}{space 2} .0134496{col 64}{space 1}    2.79{col 73}{space 3}0.005{col 81}{space 4} .0111488{col 94}{space 3} .0638901
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} .6523299{col 53}{space 2} .1574528{col 64}{space 1}    4.14{col 73}{space 3}0.000{col 81}{space 4} .3436111{col 94}{space 3} .9610486
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab t5 using "table_5_sales.rtf", replace `common_options' title("Table 5: Turnover")
+{res}{txt}(output written to {browse  `"table_5_sales.rtf"'})
+
+{com}. 
+. *NEW table 5: with AI duration
+. eststo t5_dur: regress l_sales22 ai_any ai_duration l_emp20 ost i.branche l_sales20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(27, 3194)       =  {res}  2785.05
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.9648
+                                                {txt}Root MSE          =    {res}  .3472
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                              l_sales22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0606472{col 53}{space 2} .0262665{col 64}{space 1}    2.31{col 73}{space 3}0.021{col 81}{space 4} .0091462{col 94}{space 3} .1121481
+{txt}{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0069364{col 53}{space 2} .0062809{col 64}{space 1}   -1.10{col 73}{space 3}0.270{col 81}{space 4}-.0192514{col 94}{space 3} .0053786
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0580213{col 53}{space 2} .0131441{col 64}{space 1}    4.41{col 73}{space 3}0.000{col 81}{space 4} .0322496{col 94}{space 3} .0837931
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0112317{col 53}{space 2} .0136375{col 64}{space 1}    0.82{col 73}{space 3}0.410{col 81}{space 4}-.0155074{col 94}{space 3} .0379708
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.0487974{col 53}{space 2} .0436772{col 64}{space 1}   -1.12{col 73}{space 3}0.264{col 81}{space 4}-.1344357{col 94}{space 3} .0368408
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2} -.030691{col 53}{space 2} .0490349{col 64}{space 1}   -0.63{col 73}{space 3}0.531{col 81}{space 4}-.1268342{col 94}{space 3} .0654521
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2}  .089571{col 53}{space 2} .0455701{col 64}{space 1}    1.97{col 73}{space 3}0.049{col 81}{space 4} .0002214{col 94}{space 3} .1789206
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2} -.047202{col 53}{space 2} .0582784{col 64}{space 1}   -0.81{col 73}{space 3}0.418{col 81}{space 4}-.1614689{col 94}{space 3} .0670648
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2} .0012569{col 53}{space 2}   .04697{col 64}{space 1}    0.03{col 73}{space 3}0.979{col 81}{space 4}-.0908376{col 94}{space 3} .0933513
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0437927{col 53}{space 2} .0605713{col 64}{space 1}   -0.72{col 73}{space 3}0.470{col 81}{space 4}-.1625553{col 94}{space 3}   .07497
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .1153745{col 53}{space 2} .0454901{col 64}{space 1}    2.54{col 73}{space 3}0.011{col 81}{space 4} .0261818{col 94}{space 3} .2045671
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2} .0442473{col 53}{space 2} .0474584{col 64}{space 1}    0.93{col 73}{space 3}0.351{col 81}{space 4}-.0488048{col 94}{space 3} .1372994
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0200407{col 53}{space 2} .0504248{col 64}{space 1}   -0.40{col 73}{space 3}0.691{col 81}{space 4} -.118909{col 94}{space 3} .0788276
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0683816{col 53}{space 2}  .073286{col 64}{space 1}   -0.93{col 73}{space 3}0.351{col 81}{space 4} -.212074{col 94}{space 3} .0753107
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0498759{col 53}{space 2} .0451016{col 64}{space 1}   -1.11{col 73}{space 3}0.269{col 81}{space 4}-.1383068{col 94}{space 3} .0385551
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.0652198{col 53}{space 2} .0425779{col 64}{space 1}   -1.53{col 73}{space 3}0.126{col 81}{space 4}-.1487025{col 94}{space 3}  .018263
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0431728{col 53}{space 2}    .0534{col 64}{space 1}    0.81{col 73}{space 3}0.419{col 81}{space 4} -.061529{col 94}{space 3} .1478746
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0623255{col 53}{space 2} .0486995{col 64}{space 1}    1.28{col 73}{space 3}0.201{col 81}{space 4}  -.03316{col 94}{space 3}  .157811
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0042019{col 53}{space 2} .0497086{col 64}{space 1}   -0.08{col 73}{space 3}0.933{col 81}{space 4}-.1016659{col 94}{space 3} .0932621
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0594867{col 53}{space 2} .0522197{col 64}{space 1}   -1.14{col 73}{space 3}0.255{col 81}{space 4}-.1618742{col 94}{space 3} .0429007
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.0690433{col 53}{space 2} .0487392{col 64}{space 1}   -1.42{col 73}{space 3}0.157{col 81}{space 4}-.1646065{col 94}{space 3} .0265199
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.0946115{col 53}{space 2} .0469909{col 64}{space 1}   -2.01{col 73}{space 3}0.044{col 81}{space 4}-.1867469{col 94}{space 3}-.0024761
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.0599586{col 53}{space 2} .0480504{col 64}{space 1}   -1.25{col 73}{space 3}0.212{col 81}{space 4}-.1541714{col 94}{space 3} .0342542
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}  .013413{col 53}{space 2}  .055729{col 64}{space 1}    0.24{col 73}{space 3}0.810{col 81}{space 4}-.0958552{col 94}{space 3} .1226812
+{txt}{space 39} {c |}
+{space 30}l_sales20 {c |}{col 41}{res}{space 2}   .95044{col 53}{space 2} .0115195{col 64}{space 1}   82.51{col 73}{space 3}0.000{col 81}{space 4} .9278535{col 94}{space 3} .9730264
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0376784{col 53}{space 2} .0146744{col 64}{space 1}    2.57{col 73}{space 3}0.010{col 81}{space 4} .0089063{col 94}{space 3} .0664505
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0377491{col 53}{space 2} .0134508{col 64}{space 1}    2.81{col 73}{space 3}0.005{col 81}{space 4}  .011376{col 94}{space 3} .0641223
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} .6536098{col 53}{space 2} .1574549{col 64}{space 1}    4.15{col 73}{space 3}0.000{col 81}{space 4} .3448869{col 94}{space 3} .9623326
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab t5_dur using "table_5_(AI duration)_sales.rtf", replace `common_options' title("Table 5: Turnover with Duration")
+{res}{txt}(output written to {browse  `"table_5_(AI duration)_sales.rtf"'})
+
+{com}. 
+. 
+. * Table 6: Testing which specific AI strategy works best for Total Sales
+. eststo clear
+{txt}
+{com}. eststo r5: regress l_sales22 ib2.ai_status l_emp20 ost i.branche l_sales20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(28, 3193)       =  {res}  2670.69
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.9648
+                                                {txt}Root MSE          =    {res} .34735
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                              l_sales22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0282378{col 53}{space 2} .0197111{col 64}{space 1}   -1.43{col 73}{space 3}0.152{col 81}{space 4}-.0668855{col 94}{space 3} .0104099
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2}-.0070061{col 53}{space 2}  .054679{col 64}{space 1}   -0.13{col 73}{space 3}0.898{col 81}{space 4}-.1142155{col 94}{space 3} .1002034
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}  .037304{col 53}{space 2} .0421601{col 64}{space 1}    0.88{col 73}{space 3}0.376{col 81}{space 4}-.0453596{col 94}{space 3} .1199677
+{txt}{space 39} {c |}
+{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0579932{col 53}{space 2} .0131572{col 64}{space 1}    4.41{col 73}{space 3}0.000{col 81}{space 4} .0321958{col 94}{space 3} .0837907
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0114797{col 53}{space 2} .0136439{col 64}{space 1}    0.84{col 73}{space 3}0.400{col 81}{space 4}-.0152721{col 94}{space 3} .0382315
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.0484059{col 53}{space 2} .0436892{col 64}{space 1}   -1.11{col 73}{space 3}0.268{col 81}{space 4}-.1340677{col 94}{space 3} .0372558
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0313056{col 53}{space 2} .0489916{col 64}{space 1}   -0.64{col 73}{space 3}0.523{col 81}{space 4}-.1273638{col 94}{space 3} .0647527
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0876962{col 53}{space 2} .0454383{col 64}{space 1}    1.93{col 73}{space 3}0.054{col 81}{space 4} -.001395{col 94}{space 3} .1767873
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0484663{col 53}{space 2} .0582903{col 64}{space 1}   -0.83{col 73}{space 3}0.406{col 81}{space 4}-.1627564{col 94}{space 3} .0658238
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2} .0004562{col 53}{space 2} .0470073{col 64}{space 1}    0.01{col 73}{space 3}0.992{col 81}{space 4}-.0917114{col 94}{space 3} .0926239
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0432757{col 53}{space 2} .0605962{col 64}{space 1}   -0.71{col 73}{space 3}0.475{col 81}{space 4}-.1620872{col 94}{space 3} .0755357
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .1153743{col 53}{space 2} .0454989{col 64}{space 1}    2.54{col 73}{space 3}0.011{col 81}{space 4} .0261642{col 94}{space 3} .2045845
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2} .0430803{col 53}{space 2} .0476478{col 64}{space 1}    0.90{col 73}{space 3}0.366{col 81}{space 4} -.050343{col 94}{space 3} .1365036
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0200389{col 53}{space 2} .0504823{col 64}{space 1}   -0.40{col 73}{space 3}0.691{col 81}{space 4}-.1190199{col 94}{space 3}  .078942
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0675872{col 53}{space 2} .0733973{col 64}{space 1}   -0.92{col 73}{space 3}0.357{col 81}{space 4}-.2114979{col 94}{space 3} .0763234
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2} -.049357{col 53}{space 2} .0451119{col 64}{space 1}   -1.09{col 73}{space 3}0.274{col 81}{space 4}-.1378083{col 94}{space 3} .0390943
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.0651856{col 53}{space 2} .0425865{col 64}{space 1}   -1.53{col 73}{space 3}0.126{col 81}{space 4}-.1486852{col 94}{space 3}  .018314
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2}  .043606{col 53}{space 2} .0534109{col 64}{space 1}    0.82{col 73}{space 3}0.414{col 81}{space 4}-.0611172{col 94}{space 3} .1483291
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0624377{col 53}{space 2}  .048711{col 64}{space 1}    1.28{col 73}{space 3}0.200{col 81}{space 4}-.0330704{col 94}{space 3} .1579458
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0024089{col 53}{space 2} .0496881{col 64}{space 1}   -0.05{col 73}{space 3}0.961{col 81}{space 4}-.0998328{col 94}{space 3}  .095015
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0593614{col 53}{space 2} .0526448{col 64}{space 1}   -1.13{col 73}{space 3}0.260{col 81}{space 4}-.1625825{col 94}{space 3} .0438597
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.0673662{col 53}{space 2} .0487687{col 64}{space 1}   -1.38{col 73}{space 3}0.167{col 81}{space 4}-.1629874{col 94}{space 3} .0282551
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.0958765{col 53}{space 2} .0470191{col 64}{space 1}   -2.04{col 73}{space 3}0.042{col 81}{space 4}-.1880671{col 94}{space 3}-.0036858
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.0589636{col 53}{space 2}  .048085{col 64}{space 1}   -1.23{col 73}{space 3}0.220{col 81}{space 4}-.1532442{col 94}{space 3}  .035317
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2} .0132343{col 53}{space 2} .0557631{col 64}{space 1}    0.24{col 73}{space 3}0.812{col 81}{space 4}-.0961008{col 94}{space 3} .1225693
+{txt}{space 39} {c |}
+{space 30}l_sales20 {c |}{col 41}{res}{space 2} .9504688{col 53}{space 2} .0115235{col 64}{space 1}   82.48{col 73}{space 3}0.000{col 81}{space 4} .9278745{col 94}{space 3}  .973063
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0373065{col 53}{space 2}  .014698{col 64}{space 1}    2.54{col 73}{space 3}0.011{col 81}{space 4} .0084881{col 94}{space 3} .0661248
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0378556{col 53}{space 2} .0134546{col 64}{space 1}    2.81{col 73}{space 3}0.005{col 81}{space 4} .0114749{col 94}{space 3} .0642362
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} .6814532{col 53}{space 2} .1590364{col 64}{space 1}    4.28{col 73}{space 3}0.000{col 81}{space 4} .3696294{col 94}{space 3} .9932771
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab r5 using "table_6_sales_strat.rtf", replace `common_options' title("Table 6: Turnover Strategies")
+{res}{txt}(output written to {browse  `"table_6_sales_strat.rtf"'})
+
+{com}. *OUR NOTE: The specific strategic choice of how to implement AI (in-house vs. outsourced) does not statistically impact total turnover
+. 
+. *NEW table 6: with AI duration
+. eststo r5_dur: regress l_sales22 ib2.ai_status ai_duration l_emp20 ost i.branche l_sales20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(29, 3192)       =  {res}  2593.38
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.9648
+                                                {txt}Root MSE          =    {res} .34728
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                              l_sales22{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0513634{col 53}{space 2}  .028461{col 64}{space 1}   -1.80{col 73}{space 3}0.071{col 81}{space 4}-.1071671{col 94}{space 3} .0044403
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2} .0067338{col 53}{space 2} .0466628{col 64}{space 1}    0.14{col 73}{space 3}0.885{col 81}{space 4}-.0847583{col 94}{space 3} .0982258
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}  .041775{col 53}{space 2} .0424213{col 64}{space 1}    0.98{col 73}{space 3}0.325{col 81}{space 4}-.0414008{col 94}{space 3} .1249508
+{txt}{space 39} {c |}
+{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0070458{col 53}{space 2} .0061163{col 64}{space 1}   -1.15{col 73}{space 3}0.249{col 81}{space 4}-.0190381{col 94}{space 3} .0049465
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0579369{col 53}{space 2} .0131589{col 64}{space 1}    4.40{col 73}{space 3}0.000{col 81}{space 4} .0321363{col 94}{space 3} .0837376
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0111257{col 53}{space 2} .0136398{col 64}{space 1}    0.82{col 73}{space 3}0.415{col 81}{space 4} -.015618{col 94}{space 3} .0378694
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}  -.04878{col 53}{space 2} .0436931{col 64}{space 1}   -1.12{col 73}{space 3}0.264{col 81}{space 4}-.1344494{col 94}{space 3} .0368894
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0310234{col 53}{space 2} .0490338{col 64}{space 1}   -0.63{col 73}{space 3}0.527{col 81}{space 4}-.1271644{col 94}{space 3} .0651175
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0897317{col 53}{space 2} .0455904{col 64}{space 1}    1.97{col 73}{space 3}0.049{col 81}{space 4} .0003423{col 94}{space 3} .1791212
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0468831{col 53}{space 2}  .058307{col 64}{space 1}   -0.80{col 73}{space 3}0.421{col 81}{space 4} -.161206{col 94}{space 3} .0674398
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2} .0001786{col 53}{space 2}  .047023{col 64}{space 1}    0.00{col 73}{space 3}0.997{col 81}{space 4}-.0920197{col 94}{space 3} .0923769
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0435391{col 53}{space 2} .0606036{col 64}{space 1}   -0.72{col 73}{space 3}0.473{col 81}{space 4}-.1623649{col 94}{space 3} .0752868
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .1153186{col 53}{space 2} .0455076{col 64}{space 1}    2.53{col 73}{space 3}0.011{col 81}{space 4} .0260914{col 94}{space 3} .2045457
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2} .0435384{col 53}{space 2} .0474953{col 64}{space 1}    0.92{col 73}{space 3}0.359{col 81}{space 4} -.049586{col 94}{space 3} .1366628
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0211279{col 53}{space 2} .0504924{col 64}{space 1}   -0.42{col 73}{space 3}0.676{col 81}{space 4}-.1201288{col 94}{space 3}  .077873
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0688892{col 53}{space 2} .0733793{col 64}{space 1}   -0.94{col 73}{space 3}0.348{col 81}{space 4}-.2127646{col 94}{space 3} .0749861
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0499273{col 53}{space 2} .0451149{col 64}{space 1}   -1.11{col 73}{space 3}0.269{col 81}{space 4}-.1383843{col 94}{space 3} .0385298
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.0651036{col 53}{space 2} .0425942{col 64}{space 1}   -1.53{col 73}{space 3}0.126{col 81}{space 4}-.1486183{col 94}{space 3} .0184112
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0432948{col 53}{space 2} .0534229{col 64}{space 1}    0.81{col 73}{space 3}0.418{col 81}{space 4} -.061452{col 94}{space 3} .1480415
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2}  .062307{col 53}{space 2} .0487142{col 64}{space 1}    1.28{col 73}{space 3}0.201{col 81}{space 4}-.0332073{col 94}{space 3} .1578214
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}-.0042007{col 53}{space 2}  .049724{col 64}{space 1}   -0.08{col 73}{space 3}0.933{col 81}{space 4}-.1016949{col 94}{space 3} .0932934
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.0612684{col 53}{space 2}  .052526{col 64}{space 1}   -1.17{col 73}{space 3}0.244{col 81}{space 4}-.1642565{col 94}{space 3} .0417198
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}  -.06866{col 53}{space 2} .0487858{col 64}{space 1}   -1.41{col 73}{space 3}0.159{col 81}{space 4}-.1643147{col 94}{space 3} .0269947
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2} -.095354{col 53}{space 2} .0470415{col 64}{space 1}   -2.03{col 73}{space 3}0.043{col 81}{space 4}-.1875886{col 94}{space 3}-.0031193
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.0592556{col 53}{space 2} .0480881{col 64}{space 1}   -1.23{col 73}{space 3}0.218{col 81}{space 4}-.1535424{col 94}{space 3} .0350311
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}  .013703{col 53}{space 2}  .055773{col 64}{space 1}    0.25{col 73}{space 3}0.806{col 81}{space 4}-.0956516{col 94}{space 3} .1230576
+{txt}{space 39} {c |}
+{space 30}l_sales20 {c |}{col 41}{res}{space 2} .9504227{col 53}{space 2} .0115242{col 64}{space 1}   82.47{col 73}{space 3}0.000{col 81}{space 4} .9278271{col 94}{space 3} .9730183
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0369773{col 53}{space 2} .0147062{col 64}{space 1}    2.51{col 73}{space 3}0.012{col 81}{space 4} .0081427{col 94}{space 3} .0658119
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0381006{col 53}{space 2} .0134563{col 64}{space 1}    2.83{col 73}{space 3}0.005{col 81}{space 4} .0117168{col 94}{space 3} .0644844
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} .7056981{col 53}{space 2} .1602845{col 64}{space 1}    4.40{col 73}{space 3}0.000{col 81}{space 4}  .391427{col 94}{space 3} 1.019969
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab r5_dur using "table_6_(AI duration)_sales_strat.rtf", replace `common_options' title("Table 6: Turnover Strategies with AI duration")
+{res}{txt}(output written to {browse  `"table_6_(AI duration)_sales_strat.rtf"'})
+
+{com}. 
+. * --- T7 & T8 (Growth) --- (PRODUCTIVITY GROWTH = Does AI accelerate growth over time?)
+. 
+. * Table 7: Testing the basic Yes/No impact of AI on Productivity Growth (2020-2022)
+. eststo clear
+{txt}
+{com}. eststo g5: regress prod_growth ai_any l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(26, 3195)       =  {res}     8.78
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.0667
+                                                {txt}Root MSE          =    {res}  .3831
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                            prod_growth{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0112959{col 53}{space 2} .0240691{col 64}{space 1}    0.47{col 73}{space 3}0.639{col 81}{space 4}-.0358965{col 94}{space 3} .0584884
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0050904{col 53}{space 2} .0053208{col 64}{space 1}    0.96{col 73}{space 3}0.339{col 81}{space 4}-.0053421{col 94}{space 3} .0155228
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0128657{col 53}{space 2} .0154539{col 64}{space 1}    0.83{col 73}{space 3}0.405{col 81}{space 4}-.0174349{col 94}{space 3} .0431662
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1381991{col 53}{space 2} .0482938{col 64}{space 1}   -2.86{col 73}{space 3}0.004{col 81}{space 4}-.2328891{col 94}{space 3}-.0435091
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0175247{col 53}{space 2} .0604115{col 64}{space 1}   -0.29{col 73}{space 3}0.772{col 81}{space 4}-.1359739{col 94}{space 3} .1009245
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0307675{col 53}{space 2} .0539855{col 64}{space 1}    0.57{col 73}{space 3}0.569{col 81}{space 4}-.0750823{col 94}{space 3} .1366173
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0600847{col 53}{space 2} .0564229{col 64}{space 1}   -1.06{col 73}{space 3}0.287{col 81}{space 4}-.1707134{col 94}{space 3} .0505441
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0844688{col 53}{space 2}  .047591{col 64}{space 1}   -1.77{col 73}{space 3}0.076{col 81}{space 4}-.1777807{col 94}{space 3} .0088432
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0588604{col 53}{space 2} .0546634{col 64}{space 1}   -1.08{col 73}{space 3}0.282{col 81}{space 4}-.1660394{col 94}{space 3} .0483186
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0777045{col 53}{space 2}   .04843{col 64}{space 1}    1.60{col 73}{space 3}0.109{col 81}{space 4}-.0172526{col 94}{space 3} .1726616
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0399855{col 53}{space 2}  .049055{col 64}{space 1}   -0.82{col 73}{space 3}0.415{col 81}{space 4}-.1361679{col 94}{space 3} .0561969
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0173202{col 53}{space 2}  .060159{col 64}{space 1}   -0.29{col 73}{space 3}0.773{col 81}{space 4}-.1352744{col 94}{space 3} .1006339
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0329487{col 53}{space 2} .0700079{col 64}{space 1}   -0.47{col 73}{space 3}0.638{col 81}{space 4}-.1702137{col 94}{space 3} .1043162
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0736483{col 53}{space 2} .0489854{col 64}{space 1}   -1.50{col 73}{space 3}0.133{col 81}{space 4}-.1696942{col 94}{space 3} .0223977
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1434555{col 53}{space 2} .0458061{col 64}{space 1}   -3.13{col 73}{space 3}0.002{col 81}{space 4}-.2332679{col 94}{space 3}-.0536431
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0481642{col 53}{space 2} .0527408{col 64}{space 1}    0.91{col 73}{space 3}0.361{col 81}{space 4}-.0552449{col 94}{space 3} .1515734
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0155353{col 53}{space 2} .0536548{col 64}{space 1}    0.29{col 73}{space 3}0.772{col 81}{space 4} -.089666{col 94}{space 3} .1207366
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2} .0040304{col 53}{space 2} .0562833{col 64}{space 1}    0.07{col 73}{space 3}0.943{col 81}{space 4}-.1063247{col 94}{space 3} .1143854
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.1001923{col 53}{space 2} .0575115{col 64}{space 1}   -1.74{col 73}{space 3}0.082{col 81}{space 4}-.2129555{col 94}{space 3} .0125709
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1565438{col 53}{space 2} .0491652{col 64}{space 1}   -3.18{col 73}{space 3}0.001{col 81}{space 4}-.2529424{col 94}{space 3}-.0601452
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.1709121{col 53}{space 2}  .049185{col 64}{space 1}   -3.47{col 73}{space 3}0.001{col 81}{space 4}-.2673494{col 94}{space 3}-.0744747
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1482141{col 53}{space 2} .0527666{col 64}{space 1}   -2.81{col 73}{space 3}0.005{col 81}{space 4} -.251674{col 94}{space 3}-.0447543
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1067545{col 53}{space 2} .0545491{col 64}{space 1}   -1.96{col 73}{space 3}0.050{col 81}{space 4}-.2137093{col 94}{space 3} .0002003
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2} -.096295{col 53}{space 2} .0126394{col 64}{space 1}   -7.62{col 73}{space 3}0.000{col 81}{space 4}-.1210771{col 94}{space 3}-.0715129
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0161078{col 53}{space 2} .0178839{col 64}{space 1}    0.90{col 73}{space 3}0.368{col 81}{space 4}-.0189573{col 94}{space 3} .0511729
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0103911{col 53}{space 2} .0142416{col 64}{space 1}    0.73{col 73}{space 3}0.466{col 81}{space 4}-.0175326{col 94}{space 3} .0383147
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.342622{col 53}{space 2} .1678626{col 64}{space 1}    8.00{col 73}{space 3}0.000{col 81}{space 4} 1.013493{col 94}{space 3} 1.671751
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab g5 using "table_7_growth.rtf", replace `common_options' title("Table 7: Growth")
+{res}{txt}(output written to {browse  `"table_7_growth.rtf"'})
+
+{com}. *OUR NOTE:  AI adoption shows no significant correlation with productivity growth rates (p = 0.639). The negative and highly significant coefficient for 2020 productivity (-0.094, p < 0.01) confirms a "catch-up effect," where less productive firms grew faster than their high-performing peers, regardless of their AI status.
+. 
+. *NEW table 7: with AI duration
+. eststo g5_dur: regress prod_growth ai_any ai_duration l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(27, 3194)       =  {res}     8.46
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.0667
+                                                {txt}Root MSE          =    {res} .38316
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                            prod_growth{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 33}ai_any {c |}{col 41}{res}{space 2} .0175892{col 53}{space 2} .0291754{col 64}{space 1}    0.60{col 73}{space 3}0.547{col 81}{space 4}-.0396152{col 94}{space 3} .0747937
+{txt}{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0016891{col 53}{space 2} .0046588{col 64}{space 1}   -0.36{col 73}{space 3}0.717{col 81}{space 4}-.0108237{col 94}{space 3} .0074455
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0050742{col 53}{space 2} .0053221{col 64}{space 1}    0.95{col 73}{space 3}0.340{col 81}{space 4}-.0053608{col 94}{space 3} .0155093
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0127841{col 53}{space 2}  .015462{col 64}{space 1}    0.83{col 73}{space 3}0.408{col 81}{space 4}-.0175323{col 94}{space 3} .0431006
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1382989{col 53}{space 2} .0482993{col 64}{space 1}   -2.86{col 73}{space 3}0.004{col 81}{space 4}-.2329997{col 94}{space 3}-.0435982
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0174581{col 53}{space 2} .0604293{col 64}{space 1}   -0.29{col 73}{space 3}0.773{col 81}{space 4}-.1359423{col 94}{space 3}  .101026
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0312383{col 53}{space 2} .0540316{col 64}{space 1}    0.58{col 73}{space 3}0.563{col 81}{space 4}-.0747018{col 94}{space 3} .1371785
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0597336{col 53}{space 2} .0564231{col 64}{space 1}   -1.06{col 73}{space 3}0.290{col 81}{space 4}-.1703629{col 94}{space 3} .0508956
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0845414{col 53}{space 2} .0475967{col 64}{space 1}   -1.78{col 73}{space 3}0.076{col 81}{space 4}-.1778645{col 94}{space 3} .0087818
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0589515{col 53}{space 2} .0546716{col 64}{space 1}   -1.08{col 73}{space 3}0.281{col 81}{space 4}-.1661465{col 94}{space 3} .0482436
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0776906{col 53}{space 2} .0484396{col 64}{space 1}    1.60{col 73}{space 3}0.109{col 81}{space 4}-.0172852{col 94}{space 3} .1726663
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0398636{col 53}{space 2} .0490378{col 64}{space 1}   -0.81{col 73}{space 3}0.416{col 81}{space 4}-.1360123{col 94}{space 3} .0562851
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0175372{col 53}{space 2} .0601877{col 64}{space 1}   -0.29{col 73}{space 3}0.771{col 81}{space 4}-.1355477{col 94}{space 3} .1004732
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0332934{col 53}{space 2} .0700134{col 64}{space 1}   -0.48{col 73}{space 3}0.634{col 81}{space 4}-.1705692{col 94}{space 3} .1039824
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0737875{col 53}{space 2} .0489962{col 64}{space 1}   -1.51{col 73}{space 3}0.132{col 81}{space 4}-.1698547{col 94}{space 3} .0222797
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1434482{col 53}{space 2} .0458139{col 64}{space 1}   -3.13{col 73}{space 3}0.002{col 81}{space 4}-.2332758{col 94}{space 3}-.0536206
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0480773{col 53}{space 2} .0527563{col 64}{space 1}    0.91{col 73}{space 3}0.362{col 81}{space 4}-.0553623{col 94}{space 3}  .151517
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0155154{col 53}{space 2} .0536619{col 64}{space 1}    0.29{col 73}{space 3}0.772{col 81}{space 4}-.0896998{col 94}{space 3} .1207306
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2}  .003596{col 53}{space 2} .0563219{col 64}{space 1}    0.06{col 73}{space 3}0.949{col 81}{space 4}-.1068348{col 94}{space 3} .1140267
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.1003828{col 53}{space 2} .0575139{col 64}{space 1}   -1.75{col 73}{space 3}0.081{col 81}{space 4}-.2131507{col 94}{space 3} .0123851
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2} -.156887{col 53}{space 2} .0491798{col 64}{space 1}   -3.19{col 73}{space 3}0.001{col 81}{space 4}-.2533143{col 94}{space 3}-.0604598
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2} -.170734{col 53}{space 2} .0491916{col 64}{space 1}   -3.47{col 73}{space 3}0.001{col 81}{space 4}-.2671845{col 94}{space 3}-.0742836
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1483394{col 53}{space 2} .0527758{col 64}{space 1}   -2.81{col 73}{space 3}0.005{col 81}{space 4}-.2518173{col 94}{space 3}-.0448615
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1066797{col 53}{space 2} .0545569{col 64}{space 1}   -1.96{col 73}{space 3}0.051{col 81}{space 4}-.2136499{col 94}{space 3} .0002904
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2}-.0963132{col 53}{space 2} .0126413{col 64}{space 1}   -7.62{col 73}{space 3}0.000{col 81}{space 4}-.1210992{col 94}{space 3}-.0715273
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0160729{col 53}{space 2} .0178864{col 64}{space 1}    0.90{col 73}{space 3}0.369{col 81}{space 4} -.018997{col 94}{space 3} .0511428
+{txt}{space 37}pz {c |}{col 41}{res}{space 2}  .010447{col 53}{space 2} .0142397{col 64}{space 1}    0.73{col 73}{space 3}0.463{col 81}{space 4}-.0174728{col 94}{space 3} .0383669
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.342934{col 53}{space 2} .1678954{col 64}{space 1}    8.00{col 73}{space 3}0.000{col 81}{space 4}  1.01374{col 94}{space 3} 1.672127
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab g5_dur using "table_7_(AI duration)_growth.rtf", replace `common_options' title("Table 7: Growth with duration")
+{res}{txt}(output written to {browse  `"table_7_(AI duration)_growth.rtf"'})
+
+{com}. 
+. * Table 8: Testing which specific AI strategy drives the fastest Growth
+. eststo clear
+{txt}
+{com}. eststo gs5: regress prod_growth ib2.ai_status l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(28, 3193)       =  {res}     8.16
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.0670
+                                                {txt}Root MSE          =    {res} .38317
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                            prod_growth{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0148024{col 53}{space 2} .0270573{col 64}{space 1}   -0.55{col 73}{space 3}0.584{col 81}{space 4} -.067854{col 94}{space 3} .0382491
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2} .0355088{col 53}{space 2} .0761007{col 64}{space 1}    0.47{col 73}{space 3}0.641{col 81}{space 4}-.1137024{col 94}{space 3}   .18472
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}-.0446373{col 53}{space 2}  .048671{col 64}{space 1}   -0.92{col 73}{space 3}0.359{col 81}{space 4}-.1400668{col 94}{space 3} .0507922
+{txt}{space 39} {c |}
+{space 32}l_emp20 {c |}{col 41}{res}{space 2} .0051183{col 53}{space 2} .0053366{col 64}{space 1}    0.96{col 73}{space 3}0.338{col 81}{space 4}-.0053453{col 94}{space 3} .0155819
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0129629{col 53}{space 2} .0154546{col 64}{space 1}    0.84{col 73}{space 3}0.402{col 81}{space 4} -.017339{col 94}{space 3} .0432649
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1380938{col 53}{space 2} .0483009{col 64}{space 1}   -2.86{col 73}{space 3}0.004{col 81}{space 4}-.2327977{col 94}{space 3}-.0433899
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0170316{col 53}{space 2}  .060448{col 64}{space 1}   -0.28{col 73}{space 3}0.778{col 81}{space 4}-.1355524{col 94}{space 3} .1014893
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0308176{col 53}{space 2} .0539936{col 64}{space 1}    0.57{col 73}{space 3}0.568{col 81}{space 4}-.0750481{col 94}{space 3} .1366833
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0601147{col 53}{space 2} .0564467{col 64}{space 1}   -1.06{col 73}{space 3}0.287{col 81}{space 4}-.1707901{col 94}{space 3} .0505607
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0828622{col 53}{space 2} .0475897{col 64}{space 1}   -1.74{col 73}{space 3}0.082{col 81}{space 4}-.1761717{col 94}{space 3} .0104474
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0588462{col 53}{space 2}  .054678{col 64}{space 1}   -1.08{col 73}{space 3}0.282{col 81}{space 4}-.1660537{col 94}{space 3} .0483613
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2} .0777909{col 53}{space 2} .0484438{col 64}{space 1}    1.61{col 73}{space 3}0.108{col 81}{space 4}-.0171932{col 94}{space 3}  .172775
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0391336{col 53}{space 2} .0490811{col 64}{space 1}   -0.80{col 73}{space 3}0.425{col 81}{space 4}-.1353673{col 94}{space 3} .0571002
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0163995{col 53}{space 2} .0602469{col 64}{space 1}   -0.27{col 73}{space 3}0.785{col 81}{space 4}-.1345261{col 94}{space 3} .1017272
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2}-.0318153{col 53}{space 2} .0700062{col 64}{space 1}   -0.45{col 73}{space 3}0.650{col 81}{space 4}-.1690769{col 94}{space 3} .1054464
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0735535{col 53}{space 2} .0489919{col 64}{space 1}   -1.50{col 73}{space 3}0.133{col 81}{space 4}-.1696122{col 94}{space 3} .0225053
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1434508{col 53}{space 2} .0458176{col 64}{space 1}   -3.13{col 73}{space 3}0.002{col 81}{space 4}-.2332857{col 94}{space 3}-.0536158
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2} .0481511{col 53}{space 2} .0527574{col 64}{space 1}    0.91{col 73}{space 3}0.361{col 81}{space 4}-.0552908{col 94}{space 3}  .151593
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0154041{col 53}{space 2} .0536835{col 64}{space 1}    0.29{col 73}{space 3}0.774{col 81}{space 4}-.0898536{col 94}{space 3} .1206618
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2} .0040546{col 53}{space 2} .0563046{col 64}{space 1}    0.07{col 73}{space 3}0.943{col 81}{space 4}-.1063422{col 94}{space 3} .1144514
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.1013291{col 53}{space 2} .0573921{col 64}{space 1}   -1.77{col 73}{space 3}0.078{col 81}{space 4}-.2138582{col 94}{space 3}    .0112
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2} -.156667{col 53}{space 2} .0491527{col 64}{space 1}   -3.19{col 73}{space 3}0.001{col 81}{space 4} -.253041{col 94}{space 3} -.060293
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2}-.1705636{col 53}{space 2} .0492153{col 64}{space 1}   -3.47{col 73}{space 3}0.001{col 81}{space 4}-.2670604{col 94}{space 3}-.0740668
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2}-.1484674{col 53}{space 2} .0527811{col 64}{space 1}   -2.81{col 73}{space 3}0.005{col 81}{space 4}-.2519557{col 94}{space 3}-.0449792
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1066445{col 53}{space 2} .0545662{col 64}{space 1}   -1.95{col 73}{space 3}0.051{col 81}{space 4}-.2136328{col 94}{space 3} .0003438
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2}-.0961735{col 53}{space 2} .0126292{col 64}{space 1}   -7.62{col 73}{space 3}0.000{col 81}{space 4}-.1209358{col 94}{space 3}-.0714113
+{txt}{space 37}pd {c |}{col 41}{res}{space 2}  .016498{col 53}{space 2} .0179969{col 64}{space 1}    0.92{col 73}{space 3}0.359{col 81}{space 4}-.0187887{col 94}{space 3} .0517846
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0099357{col 53}{space 2} .0142316{col 64}{space 1}    0.70{col 73}{space 3}0.485{col 81}{space 4}-.0179683{col 94}{space 3} .0378398
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.355831{col 53}{space 2} .1695389{col 64}{space 1}    8.00{col 73}{space 3}0.000{col 81}{space 4} 1.023415{col 94}{space 3} 1.688247
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab gs5 using "table_8_growth_strat.rtf", replace `common_options' title("Table 8: Growth Strategies")
+{res}{txt}(output written to {browse  `"table_8_growth_strat.rtf"'})
+
+{com}. *OUR NOTE: : Even if firms are building their own AI infrastructure ("Make"), they do not experience significantly higher growth rates than non-users
+. 
+. *NEW table 8: with AI duration
+. eststo gs5_dur: regress prod_growth ib2.ai_status ai_duration l_emp20 ost i.branche l_prod20 pd pz if sample_final==1, vce(robust)
+
+{txt}Linear regression                               Number of obs     = {res}     3,222
+                                                {txt}F(29, 3192)       =  {res}     7.90
+                                                {txt}Prob > F          = {res}    0.0000
+                                                {txt}R-squared         = {res}    0.0670
+                                                {txt}Root MSE          =    {res} .38322
+
+{txt}{hline 40}{c TT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{col 41}{c |}{col 53}    Robust
+{col 1}                            prod_growth{col 41}{c |} Coefficient{col 53}  std. err.{col 65}      t{col 73}   P>|t|{col 81}     [95% con{col 94}f. interval]
+{hline 40}{c +}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{space 30}ai_status {c |}
+{space 30}Non-User  {c |}{col 41}{res}{space 2}-.0214239{col 53}{space 2} .0317769{col 64}{space 1}   -0.67{col 73}{space 3}0.500{col 81}{space 4}-.0837291{col 94}{space 3} .0408814
+{txt}{space 34}Make  {c |}{col 41}{res}{space 2} .0394428{col 53}{space 2}  .075247{col 64}{space 1}    0.52{col 73}{space 3}0.600{col 81}{space 4}-.1080945{col 94}{space 3} .1869801
+{txt}{space 32}Hybrid  {c |}{col 41}{res}{space 2}-.0433572{col 53}{space 2} .0489114{col 64}{space 1}   -0.89{col 73}{space 3}0.375{col 81}{space 4}-.1392581{col 94}{space 3} .0525438
+{txt}{space 39} {c |}
+{space 28}ai_duration {c |}{col 41}{res}{space 2}-.0020174{col 53}{space 2} .0047192{col 64}{space 1}   -0.43{col 73}{space 3}0.669{col 81}{space 4}-.0112704{col 94}{space 3} .0072356
+{txt}{space 32}l_emp20 {c |}{col 41}{res}{space 2}  .005089{col 53}{space 2}  .005339{col 64}{space 1}    0.95{col 73}{space 3}0.341{col 81}{space 4}-.0053792{col 94}{space 3} .0155572
+{txt}{space 36}ost {c |}{col 41}{res}{space 2} .0128616{col 53}{space 2} .0154645{col 64}{space 1}    0.83{col 73}{space 3}0.406{col 81}{space 4}-.0174599{col 94}{space 3}  .043183
+{txt}{space 39} {c |}
+{space 32}branche {c |}
+{space 9}Nahrungsmittel/Getränke/Tabak  {c |}{col 41}{res}{space 2}-.1382009{col 53}{space 2} .0483067{col 64}{space 1}   -2.86{col 73}{space 3}0.004{col 81}{space 4}-.2329162{col 94}{space 3}-.0434856
+{txt}{space 15}Textil/Bekleidung/Leder  {c |}{col 41}{res}{space 2}-.0169508{col 53}{space 2} .0604673{col 64}{space 1}   -0.28{col 73}{space 3}0.779{col 81}{space 4}-.1355094{col 94}{space 3} .1016078
+{txt}{space 27}Holz/Papier  {c |}{col 41}{res}{space 2} .0314004{col 53}{space 2} .0540447{col 64}{space 1}    0.58{col 73}{space 3}0.561{col 81}{space 4}-.0745654{col 94}{space 3} .1373663
+{txt}{space 25}Chemie/Pharma  {c |}{col 41}{res}{space 2}-.0596614{col 53}{space 2} .0564459{col 64}{space 1}   -1.06{col 73}{space 3}0.291{col 81}{space 4}-.1703352{col 94}{space 3} .0510125
+{txt}{space 9}Gummi-/Kunststoffverarbeitung  {c |}{col 41}{res}{space 2}-.0829416{col 53}{space 2} .0475964{col 64}{space 1}   -1.74{col 73}{space 3}0.081{col 81}{space 4}-.1762643{col 94}{space 3}  .010381
+{txt}{space 15}Glas/Keramik/Steinwaren  {c |}{col 41}{res}{space 2}-.0589216{col 53}{space 2} .0546861{col 64}{space 1}   -1.08{col 73}{space 3}0.281{col 81}{space 4}-.1661451{col 94}{space 3} .0483018
+{txt}{space 10}Metallerzeugung/-bearbeitung  {c |}{col 41}{res}{space 2}  .077775{col 53}{space 2} .0484542{col 64}{space 1}    1.61{col 73}{space 3}0.109{col 81}{space 4}-.0172295{col 94}{space 3} .1727794
+{txt}{space 22}Elektroindustrie  {c |}{col 41}{res}{space 2}-.0390024{col 53}{space 2} .0490596{col 64}{space 1}   -0.80{col 73}{space 3}0.427{col 81}{space 4} -.135194{col 94}{space 3} .0571892
+{txt}{space 26}Maschinenbau  {c |}{col 41}{res}{space 2}-.0167113{col 53}{space 2} .0602838{col 64}{space 1}   -0.28{col 73}{space 3}0.782{col 81}{space 4}-.1349102{col 94}{space 3} .1014876
+{txt}{space 27}Fahrzeugbau  {c |}{col 41}{res}{space 2} -.032188{col 53}{space 2} .0700115{col 64}{space 1}   -0.46{col 73}{space 3}0.646{col 81}{space 4}  -.16946{col 94}{space 3}  .105084
+{txt}Moebel/Spielw./Medizintechn./Reparatur  {c |}{col 41}{res}{space 2}-.0737167{col 53}{space 2} .0490035{col 64}{space 1}   -1.50{col 73}{space 3}0.133{col 81}{space 4}-.1697982{col 94}{space 3} .0223648
+{txt}{space 11}Wasser/Entsorgung/Recycling  {c |}{col 41}{res}{space 2}-.1434273{col 53}{space 2} .0458251{col 64}{space 1}   -3.13{col 73}{space 3}0.002{col 81}{space 4}-.2332768{col 94}{space 3}-.0535778
+{txt}{space 27}Grosshandel  {c |}{col 41}{res}{space 2}  .048062{col 53}{space 2} .0527732{col 64}{space 1}    0.91{col 73}{space 3}0.363{col 81}{space 4}-.0554109{col 94}{space 3} .1515348
+{txt}{space 24}Transport/Post  {c |}{col 41}{res}{space 2} .0153667{col 53}{space 2} .0536907{col 64}{space 1}    0.29{col 73}{space 3}0.775{col 81}{space 4}-.0899051{col 94}{space 3} .1206384
+{txt}{space 16}Mediendienstleistungen  {c |}{col 41}{res}{space 2} .0035415{col 53}{space 2} .0563501{col 64}{space 1}    0.06{col 73}{space 3}0.950{col 81}{space 4}-.1069445{col 94}{space 3} .1140275
+{txt}{space 17}EDV/Telekommunikation  {c |}{col 41}{res}{space 2}-.1018751{col 53}{space 2} .0573504{col 64}{space 1}   -1.78{col 73}{space 3}0.076{col 81}{space 4}-.2143225{col 94}{space 3} .0105723
+{txt}{space 16}Finanzdienstleistungen  {c |}{col 41}{res}{space 2}-.1570375{col 53}{space 2} .0491688{col 64}{space 1}   -3.19{col 73}{space 3}0.001{col 81}{space 4} -.253443{col 94}{space 3}-.0606319
+{txt}{space 7}Technische/FuE-Dienstleistungen  {c |}{col 41}{res}{space 2} -.170414{col 53}{space 2} .0492239{col 64}{space 1}   -3.46{col 73}{space 3}0.001{col 81}{space 4}-.2669276{col 94}{space 3}-.0739004
+{txt}{space 10}Unternehmensberatung/Werbung  {c |}{col 41}{res}{space 2} -.148551{col 53}{space 2}  .052791{col 64}{space 1}   -2.81{col 73}{space 3}0.005{col 81}{space 4}-.2520587{col 94}{space 3}-.0450434
+{txt}{space 19}Unternehmensdienste  {c |}{col 41}{res}{space 2}-.1065103{col 53}{space 2} .0545735{col 64}{space 1}   -1.95{col 73}{space 3}0.051{col 81}{space 4} -.213513{col 94}{space 3} .0004924
+{txt}{space 39} {c |}
+{space 31}l_prod20 {c |}{col 41}{res}{space 2}-.0961867{col 53}{space 2} .0126312{col 64}{space 1}   -7.62{col 73}{space 3}0.000{col 81}{space 4}-.1209528{col 94}{space 3}-.0714207
+{txt}{space 37}pd {c |}{col 41}{res}{space 2} .0164037{col 53}{space 2} .0179999{col 64}{space 1}    0.91{col 73}{space 3}0.362{col 81}{space 4}-.0188888{col 94}{space 3} .0516962
+{txt}{space 37}pz {c |}{col 41}{res}{space 2} .0100059{col 53}{space 2} .0142305{col 64}{space 1}    0.70{col 73}{space 3}0.482{col 81}{space 4} -.017896{col 94}{space 3} .0379078
+{txt}{space 34}_cons {c |}{col 41}{res}{space 2} 1.362773{col 53}{space 2} .1708311{col 64}{space 1}    7.98{col 73}{space 3}0.000{col 81}{space 4} 1.027823{col 94}{space 3} 1.697723
+{txt}{hline 40}{c BT}{hline 11}{hline 11}{hline 9}{hline 8}{hline 13}{hline 12}
+{res}{txt}
+{com}. esttab gs5_dur using "table_8_growth_(AI adoption)_strat.rtf", replace `common_options' title("Table 8: Growth Strategies with duration")
+{res}{txt}(output written to {browse  `"table_8_growth_(AI adoption)_strat.rtf"'})
+
+{com}. 
+. 
+. *NEW note regarding tables 3-8 (added AI duration variable):
+. 
+. /*
+> - disclaimer: results are with l_emp20 instead of l_emp22 as you suggested
+> 
+> - Table 5: AI had no significant effect on sales. Now, ai_any is significant at the 10% level (p=0.059) after adding l_emp20. Then when we added ai_duration , the ai_any coefficient nearly doubles to 0.060 and became significant at the 5% level (p=0.021)
+> 
+> - Tables 3&7: Even with the cleaner models, AI adoption still doesn't significantly impact 2022 labor productivity or 2020-2022 growth - productivity paradox?
+> */
+. 
+. ********************************************************************************
+. * 5. SELECTION BIAS CHECK (Appendix Table A1)
+. ********************************************************************************
+. 
+. use "extmidp23_en.dta", clear
+{txt}(extmip23 Version 1)
+
+{com}. 
+. * 1. Recreate all the regression variables
+. gen sales22     = um * 1000000
+{txt}
+{com}. gen l_sales22   = ln(sales22)
+{txt}(8 missing values generated)
+
+{com}. gen prod22      = sales22 / bges
+{txt}(8 missing values generated)
+
+{com}. gen l_prod22    = ln(prod22)
+{txt}(13 missing values generated)
+
+{com}. gen sales20     = um20 * 1000000
+{txt}(786 missing values generated)
+
+{com}. gen l_sales20   = ln(sales20)
+{txt}(813 missing values generated)
+
+{com}. gen prod20      = sales20 / bges20
+{txt}(1,073 missing values generated)
+
+{com}. gen l_prod20    = ln(prod20)
+{txt}(1,088 missing values generated)
+
+{com}. gen prod_growth = (prod22 - prod20) / prod20
+{txt}(1,082 missing values generated)
+
+{com}. gen l_emp20     = ln(bges20)
+{txt}(683 missing values generated)
+
+{com}. gen ai_any      = (ki == 1) if ki != 6 & !missing(ki)
+{txt}(719 missing values generated)
+
+{com}. 
+. 
+. gen in_sample = (!missing(um) & um>0 & !missing(bges) & bges>0 & !missing(um20) & !missing(ki))
+{txt}
+{com}. 
+. 
+. eststo clear
+{txt}
+{com}. quietly estpost ttest l_prod22 l_sales22 prod_growth l_prod20 l_sales20 l_emp20 ost pd pz ai_any, by(in_sample)
+{txt}
+{com}. esttab, cells("mu_1(label(Excluded)) mu_2(label(In_Sample)) b(label(Diff)) p(label(P_Val))") ///
+>     label nonumber mtitle("Selection Bias Check")
+{res}
+{txt}{hline 72}
+{txt}                     Selection ~k                                       
+{txt}                         Excluded    In_Sample         Diff        P_Val
+{txt}{hline 72}
+{txt}l_prod22            {res}     11.91582     11.93062    -.0148019     .6069896{txt}
+{txt}l_sales22           {res}     15.23469     15.21816     .0165322     .7960387{txt}
+{txt}prod_growth         {res}     .6974988     .2714769      .426022     .0059247{txt}
+{txt}l_prod20            {res}     11.71562     11.78054    -.0649198      .156869{txt}
+{txt}l_sales20           {res}     15.06142     15.06932    -.0078975     .9335688{txt}
+{txt}l_emp20             {res}      3.03941     3.296083    -.2566732     .0000153{txt}
+{txt}East/West on draw   {res}     .3106719     .3433167    -.0326448     .0342811{txt}
+{txt}Product innovations {res}     .3098814     .2900721     .0198093     .1839254{txt}
+{txt}Process innovations {res}     .5067194     .5260677    -.0193483     .2360085{txt}
+{txt}ai_any              {res}     .0840951     .0923717    -.0082766     .5312476{txt}
+{txt}{hline 72}
+{txt}Observations        {res}         4871                                       {txt}
+{txt}{hline 72}
+
+{com}. 
+. * OUR NOTE: Exactly 8/10 variables have p-values well above 0.05 --> our sample is perfectly representative. For productivity growth the differerence might be so high since we removed outliers. However our data has slightly more Eastern firms than it should have
+. 
+. 
+. ********************************************************************************
+. * 6. NEW block: panel data analyses
+. ********************************************************************************
+. 
+. * 6.1. PREPARE 2019 DATA & MERGE WITH 2023
+. 
+. * 1. Load and rename 2019 data
+. use "extmidp19_en.dta", clear
+{txt}(extmidp19 Version 1)
+
+{com}. * Rename financial variables (2019 survey = 2018 data)
+. gen year = 2019
+{txt}
+{com}. save "extmidp19_temp.dta", replace
+{txt}{p 0 4 2}
+file {bf}
+extmidp19_temp.dta{rm}
+saved
+{p_end}
+
+{com}. 
+. use "extmidp23_en.dta", clear
+{txt}(extmip23 Version 1)
+
+{com}. gen year = 2023
+{txt}
+{com}. 
+. append using "extmidp19_temp.dta"
+{txt}(label {bf:{txt}Skala3} already defined)
+(label {bf:{txt}Skala2} already defined)
+(label {bf:{txt}Skala1} already defined)
+
+{com}. sort id year 
+{txt}
+{com}. br id year 
+{txt}
+{com}. *add also the variables: employees in 2016 and 2020
+. 
+. 
+. rename um um18
+{res}{txt}
+{com}. rename bges bges18
+{res}{txt}
+{com}. * Rename AI variables so we can compare them with 2023
+. rename ki ki19
+{res}{txt}
+{com}. rename kientw kientw19
+{res}{txt}
+{com}. rename kiseit kiseit19
+{res}{txt}
+{com}. * Save a temporary dataset to merge
+. save "extmidp19_temp.dta", replace
+{txt}{p 0 4 2}
+file {bf}
+extmidp19_temp.dta{rm}
+saved
+{p_end}
+
+{com}. 
+. * 2. Load 2023 data and merge
+. use "extmidp23_en.dta", clear
+{txt}(extmip23 Version 1)
+
+{com}. 
+. * Merge 1:1 based on the firm ID
+. append using "extmidp19_temp.dta"
+{txt}(label {bf:{txt}iaent} already defined)
+(label {bf:{txt}Skala3} already defined)
+(label {bf:{txt}Skala2} already defined)
+(label {bf:{txt}Skala1} already defined)
+(label {bf:{txt}stutz} already defined)
+(label {bf:{txt}gk3nl} already defined)
+(label {bf:{txt}bran} already defined)
+(label {bf:{txt}branche} already defined)
+(label {bf:{txt}ost} already defined)
+(label {bf:{txt}pdzfuture1} already defined)
+(label {bf:{txt}fuekon} already defined)
+(label {bf:{txt}bedeutung1} already defined)
+(label {bf:{txt}rendite1} already defined)
+(label {bf:{txt}likert3e} already defined)
+(label {bf:{txt}likert3a} already defined)
+(label {bf:{txt}gb} already defined)
+(label {bf:{txt}kientw} already defined)
+(label {bf:{txt}neg2pos1} already defined)
+(label {bf:{txt}janein} already defined)
+
+{com}. 
+. keep if _merge == 3
+{err}_merge not found
+{txt}{search r(111), local:r(111);}
+
+end of do-file
+
+{search r(111), local:r(111);}
+
+{com}. // 1. Navigate to your specific thesis folder
+{bf}{err}/{sf} is not a valid command name
+{txt}{search r(199), local:r(199);}
+
+{com}. cd "/Users/User/Desktop/Thesis"
+{res}/Users/User/Desktop/Thesis
+
+{com}. 
+. // 2. Create a .gitignore to exclude Mac system files and large Stata data
+{bf}{err}/{sf} is not a valid command name
+{txt}{search r(199), local:r(199);}
+
+{com}. ! echo ".DS_Store" > .gitignore
+{txt}
+
+{com}. ! echo "*.dta" >> .gitignore
+{txt}
+
+{com}. 
+. // 3. Initialize the folder as a Git repository
+{bf}{err}/{sf} is not a valid command name
+{txt}{search r(199), local:r(199);}
+
+{com}. ! git init
+{txt}
+Reinitialized existing Git repository in /Users/User/Desktop/Thesis/.git/
+
+{com}. 
+. // 4. Add your do-files, logs, and graphs to be tracked
+{bf}{err}/{sf} is not a valid command name
+{txt}{search r(199), local:r(199);}
+
+{com}. ! git add .
+{txt}
